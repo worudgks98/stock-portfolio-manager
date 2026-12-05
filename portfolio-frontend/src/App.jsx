@@ -1,26 +1,17 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid
-} from "recharts";
 
-const COLORS = [
-  "#0088FE",
-  "#00C49F",
-  "#FFBB28",
-  "#FF8042",
-  "#8884D8",
-  "#82CA9D"
-];
+import Header from "./components/layout/Header.jsx";
+import AuthScreen from "./components/auth/AuthScreen.jsx";
+import SummaryCards from "./components/dashboard/SummaryCards.jsx";
+import TopRanking from "./components/dashboard/TopRanking.jsx";
+import AllocationChart from "./components/dashboard/AllocationChart.jsx";
+import ProfitChart from "./components/dashboard/ProfitChart.jsx";
+import Toolbar from "./components/stocks/Toolbar.jsx";
+import StockForm from "./components/stocks/StockForm.jsx";
+import StockTable from "./components/stocks/StockTable.jsx";
+
+import styles from "./App.module.css";
 
 function App() {
 
@@ -210,24 +201,23 @@ function App() {
         quantity: Number(quantity)
       };
 
-      axios
-        const memberId =
-          localStorage.getItem("memberId");
+      const memberId =
+        localStorage.getItem("memberId");
 
-        axios.post(
-          `http://localhost:8080/api/stocks/${memberId}`,
-          request
-        )
-        .then(() => {
+      axios.post(
+        `http://localhost:8080/api/stocks/${memberId}`,
+        request
+      )
+      .then(() => {
 
-          setStockName("");
-          setTicker("");
-          setBuyPrice("");
-          setCurrentPrice("");
-          setQuantity("");
+        setStockName("");
+        setTicker("");
+        setBuyPrice("");
+        setCurrentPrice("");
+        setQuantity("");
 
-          loadStocks();
-        });
+        loadStocks();
+      });
     };
 
   const signup = () => {
@@ -339,513 +329,73 @@ function App() {
     profit: stock.profit
   }));
 
+  if (!memberId) {
+    return (
+      <AuthScreen
+        email={email}
+        setEmail={setEmail}
+        password={password}
+        setPassword={setPassword}
+        name={name}
+        setName={setName}
+        onSignup={signup}
+        loginEmail={loginEmail}
+        setLoginEmail={setLoginEmail}
+        loginPassword={loginPassword}
+        setLoginPassword={setLoginPassword}
+        onLogin={login}
+      />
+    );
+  }
+
   return (
-    <div style={{ padding: "20px" }}>
+    <div className={styles.page}>
+      <Header memberName={memberName} onLogout={logout} />
 
-      <h1
-        style={{
-          textAlign: "center",
-          marginBottom: "30px",
-          fontSize: "42px"
-        }}
-      >
-        📊 Stock Portfolio Manager
-      </h1>
-
-      {memberName ? (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            gap: "10px",
-            marginBottom: "20px"
-          }}
-        >
-          <h3>
-            현재 로그인 : {memberName}
-          </h3>
-
-          <button
-            onClick={logout}
-            style={{
-              padding: "5px 10px",
-              height: "35px",
-              marginTop: "15px"
-            }}
-          >
-            로그아웃
-          </button>
-        </div>
-      ) : (
-        <h3 style={{ textAlign: "center" }}>
-          로그인되지 않음
-        </h3>
-      )}
-
-      {!memberId && (
-        <>
-          <hr />
-
-          <h2>회원가입</h2>
-
-          <input
-            placeholder="이메일"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <input
-            placeholder="비밀번호"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          <input
-            placeholder="이름"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-
-          <button onClick={signup}>
-            회원가입
-          </button>
-
-          <hr />
-
-          <h2>로그인</h2>
-
-          <input
-            placeholder="이메일"
-            value={loginEmail}
-            onChange={(e) => setLoginEmail(e.target.value)}
-          />
-
-          <input
-            type="password"
-            placeholder="비밀번호"
-            value={loginPassword}
-            onChange={(e) => setLoginPassword(e.target.value)}
-          />
-
-          <button onClick={login}>
-            로그인
-          </button>
-
-          <hr />
-        </>
-      )}
-
-      <div style={{
-        display: "flex",
-        justifyContent:"center",
-        gap: "20px",
-        marginBottom: "20px"
-      }}>
-
-        <div
-          style={{
-            border: "1px solid #ddd",
-            borderRadius: "10px",
-            padding: "20px",
-            minWidth: "200px",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.1)"
-          }}
-        >
-          <h3>💰 총 투자금액</h3>
-          <p style={{ fontSize: "24px", fontWeight: "bold" }}>
-            {totalInvestment.toLocaleString()}원
-          </p>
-        </div>
-
-        <div
-          style={{
-            border: "1px solid #ddd",
-            borderRadius: "10px",
-            padding: "20px",
-            minWidth: "200px",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.1)"
-          }}
-        >
-          <h3>📈 총 평가금액</h3>
-          <p style={{ fontSize: "24px", fontWeight: "bold" }}>
-            {totalCurrentValue.toLocaleString()}원
-          </p>
-        </div>
-
-        <div
-          style={{
-            border: "1px solid #ddd",
-            borderRadius: "10px",
-            padding: "20px",
-            minWidth: "200px",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.1)"
-          }}
-        >
-          <h3>🔥 총 손익</h3>
-          <p
-            style={{
-              fontSize: "24px",
-              fontWeight: "bold",
-              color: totalProfit >= 0 ? "green" : "red"
-            }}
-          >
-            {totalProfit.toLocaleString()}원
-          </p>
-        </div>
-
-      </div>
-
-      <div
-        style={{
-          textAlign: "center",
-          marginTop: "30px"
-        }}
-      >
-
-      <div
-        style={{
-          marginTop: "30px",
-          marginBottom: "30px"
-        }}
-      >
-        <h2>🏆 수익률 TOP3</h2>
-
-        <div
-          style={{
-            display: "flex",
-            gap: "20px",
-            justifyContent: "center"
-          }}
-        >
-          {topStocks.map((stock, index) => (
-            <div
-              key={stock.id}
-              style={{
-                border: "1px solid #ddd",
-                borderRadius: "10px",
-                padding: "20px",
-                minWidth: "180px",
-                boxShadow:
-                  "0 2px 8px rgba(0,0,0,0.1)"
-              }}
-            >
-              <h3>
-                {index === 0 && "🥇"}
-                {index === 1 && "🥈"}
-                {index === 2 && "🥉"}
-              </h3>
-
-              <h4>{stock.stockName}</h4>
-
-              <p
-                style={{
-                  color:
-                    stock.profitRate >= 0
-                      ? "green"
-                      : "red",
-                  fontWeight: "bold"
-                }}
-              >
-                {stock.profitRate.toFixed(2)}%
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-        <h2>포트폴리오 비중</h2>
-
-        <PieChart
-          width={1100}
-          height={350}
-        >
-        <Pie
-          data={chartData}
-          cx="50%"
-          cy="50%"
-          outerRadius={100}
-          dataKey="value"
-          label={({ name, percent }) =>
-            `${name} ${(percent * 100).toFixed(0)}%`
-          }
-        >
-          {chartData.map((entry, index) => (
-            <Cell
-              key={index}
-              fill={COLORS[index % COLORS.length]}
-            />
-          ))}
-        </Pie>
-
-        <Tooltip />
-        <Legend />
-      </PieChart>
-
-      <h2 style={{ marginTop: "40px" }}>
-        종목별 손익
-      </h2>
-
-      <BarChart
-        width={1100}
-        height={350}
-        data={profitChartData}
-      >
-        <CartesianGrid strokeDasharray="3 3" />
-
-        <XAxis dataKey="name" />
-
-        <YAxis />
-
-        <Tooltip />
-
-        <Bar
-          dataKey="profit"
-          fill="#3b82f6"
+      <div className={styles.container}>
+        <SummaryCards
+          totalInvestment={totalInvestment}
+          totalCurrentValue={totalCurrentValue}
+          totalProfit={totalProfit}
         />
-      </BarChart>
 
-      </div>
-
-      <div
-        style={{
-          textAlign: "center",
-          marginTop: "20px"
-        }}
-      >
-
-                <input
-                  placeholder="종목 검색"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                />
-
-                <button
-                  style={{
-                    padding: "8px 15px",
-                    marginLeft: "5px"
-                  }}
-                  onClick={searchStock}
-                >
-                  검색
-                </button>
-
-               <button
-                 style={{
-                   padding: "8px 15px",
-                   marginLeft: "5px"
-                 }}
-                 onClick={loadStocks}
-               >
-                  전체보기
-                </button>
-
-                <button
-                  style={{
-                    padding: "8px 15px",
-                    marginLeft: "5px"
-                  }}
-                  onClick={sortByProfitRate}
-                >
-                  수익률순 정렬
-                </button>
-
-
-                <button
-                  style={{
-                      padding: "8px 15px",
-                      marginLeft: "5px"
-                  }}
-                  onClick={refreshPrices}
-                >
-                  🔄 현재가 갱신
-                </button>
-
-              </div>
-
-      {memberId ? (
-
-        <div>
-          <input
-            style={{
-              padding: "10px",
-              margin: "5px"
-            }}
-            placeholder="종목명"
-            value={stockName}
-            onChange={(e) => setStockName(e.target.value)}
-            onBlur={loadTicker}
-          />
-
-          <input
-            style={{
-              padding: "10px",
-              margin: "5px"
-            }}
-            placeholder="매수가"
-            value={buyPrice}
-            onChange={(e) => setBuyPrice(e.target.value)}
-          />
-
-          <input
-            style={{
-              padding: "10px",
-              margin: "5px"
-            }}
-            placeholder="현재가"
-            value={currentPrice}
-            readOnly
-          />
-
-          <input
-            style={{
-              padding: "10px",
-              margin: "5px"
-            }}
-            placeholder="수량"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-          />
-
-          <hr />
-
-          {editingId ? (
-            <button onClick={updateStock}>
-              수정 완료
-            </button>
-          ) : (
-            <button onClick={addStock}>
-              종목 추가
-            </button>
-          )}
+        <div className={styles.twoCol}>
+          <TopRanking topStocks={topStocks} />
+          <AllocationChart chartData={chartData} />
         </div>
 
-      ) : (
+        <ProfitChart profitChartData={profitChartData} />
 
-        <h3
-          style={{
-            textAlign: "center",
-            color: "gray",
-            marginTop: "20px"
-          }}
-        >
-          로그인 후 종목을 관리할 수 있습니다.
-        </h3>
+        <Toolbar
+          keyword={keyword}
+          setKeyword={setKeyword}
+          onSearch={searchStock}
+          onShowAll={loadStocks}
+          onSortByProfitRate={sortByProfitRate}
+          onRefreshPrices={refreshPrices}
+        />
 
-      )}
+        <StockForm
+          stockName={stockName}
+          setStockName={setStockName}
+          buyPrice={buyPrice}
+          setBuyPrice={setBuyPrice}
+          currentPrice={currentPrice}
+          quantity={quantity}
+          setQuantity={setQuantity}
+          editingId={editingId}
+          onLoadTicker={loadTicker}
+          onAdd={addStock}
+          onUpdate={updateStock}
+        />
 
-      <hr />
-
- <table
-   style={{
-     width: "100%",
-     borderCollapse: "collapse",
-     marginTop: "20px"
-   }}
- >
-   <thead
-     style={{
-       backgroundColor: "#1e293b",
-       color: "white"
-     }}
-   >
-     <tr>
-       <th style={{ padding: "15px" }}>종목명</th>
-       <th style={{ padding: "15px" }}>티커</th>
-       <th style={{ padding: "15px" }}>매수가</th>
-       <th style={{ padding: "15px" }}>현재가</th>
-       <th style={{ padding: "15px" }}>수량</th>
-       <th style={{ padding: "15px" }}>투자금액</th>
-       <th style={{ padding: "15px" }}>평가금액</th>
-       <th style={{ padding: "15px" }}>손익</th>
-       <th style={{ padding: "15px" }}>수익률</th>
-       <th style={{ padding: "15px" }}>관리</th>
-     </tr>
-   </thead>
-
-   <tbody>
-     {stocks.map((stock) => (
-       <tr
-         key={stock.id}
-         style={{
-           borderBottom: "1px solid #e5e7eb"
-         }}
-       >
-         <td style={{ padding: "15px",
-                          textAlign: "center" }}>
-           {stock.stockName}
-         </td>
-         <td style={{ padding: "15px",
-                                   textAlign: "center" }}>
-                    {stock.ticker}
-                  </td>
-         <td style={{ padding: "15px",
-                          textAlign: "center" }}>
-           {stock.buyPrice}
-         </td>
-         <td style={{ padding: "15px",
-                          textAlign: "center" }}>
-           {stock.currentPrice}
-         </td>
-         <td style={{ padding: "15px",
-                          textAlign: "center" }}>
-           {stock.quantity}
-         </td>
-         <td style={{ padding: "15px",
-                          textAlign: "center" }}>
-           {stock.investment}
-         </td>
-         <td style={{ padding: "15px",
-                          textAlign: "center" }}>
-           {stock.currentValue}
-         </td>
-         <td
-           style={{
-             color: stock.profit >= 0 ? "green" : "red"
-           }}
-         >
-           {stock.profit.toLocaleString()}
-         </td>
-         <td
-           style={{
-             color: stock.profitRate >= 0 ? "green" : "red"
-           }}
-         >
-           {stock.profitRate?.toFixed(2)}%
-         </td>
-
-         <td>
-
-           {memberId && (
-             <>
-               <button
-                 style={{
-                   marginRight: "5px",
-                   padding: "5px 10px"
-                 }}
-                 onClick={() => editStock(stock)}
-               >
-                 수정
-               </button>
-
-               <button
-                 style={{
-                   padding: "5px 10px"
-                 }}
-                 onClick={() => deleteStock(stock.id)}
-               >
-                 삭제
-               </button>
-             </>
-           )}
-
-         </td>
-
-       </tr>
-     ))}
-   </tbody>
- </table>
-
-
+        <StockTable
+          stocks={stocks}
+          memberId={memberId}
+          onEdit={editStock}
+          onDelete={deleteStock}
+        />
+      </div>
     </div>
   );
 }
