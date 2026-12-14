@@ -51,11 +51,35 @@ public class StockService {
         tickerMap.put("Adobe", "ADBE");
         tickerMap.put("Salesforce", "CRM");
         tickerMap.put("Oracle", "ORCL");
-        tickerMap.put("Berkshire Hathaway", "BRK.B");
+        tickerMap.put("Berkshire Hathaway", "BRK-B");
         tickerMap.put("CocaCola", "KO");
         tickerMap.put("Pepsi", "PEP");
         tickerMap.put("Disney", "DIS");
         tickerMap.put("PayPal", "PYPL");
+
+        tickerMap.put("TSMC", "TSM");
+        tickerMap.put("Palantir", "PLTR");
+        tickerMap.put("ASML", "ASML");
+        tickerMap.put("Micron", "MU");
+        tickerMap.put("Arm", "ARM");
+        tickerMap.put("Uber", "UBER");
+        tickerMap.put("Shopify", "SHOP");
+        tickerMap.put("Coinbase", "COIN");
+        tickerMap.put("Spotify", "SPOT");
+        tickerMap.put("Costco", "COST");
+        tickerMap.put("Walmart", "WMT");
+        tickerMap.put("Nike", "NKE");
+        tickerMap.put("McDonalds", "MCD");
+        tickerMap.put("JPMorgan", "JPM");
+        tickerMap.put("Visa", "V");
+        tickerMap.put("Mastercard", "MA");
+        tickerMap.put("Eli Lilly", "LLY");
+        tickerMap.put("Novo Nordisk", "NVO");
+
+        tickerMap.put("SPY", "SPY");
+        tickerMap.put("QQQ", "QQQ");
+        tickerMap.put("SOXX", "SOXX");
+        tickerMap.put("SCHD", "SCHD");
 
         tickerMap.put("삼성전자", "005930.KS");
         tickerMap.put("SK하이닉스", "000660.KS");
@@ -78,6 +102,26 @@ public class StockService {
         tickerMap.put("카카오페이", "377300.KS");
         tickerMap.put("SK텔레콤", "017670.KS");
         tickerMap.put("KT", "030200.KS");
+
+        tickerMap.put("한화에어로스페이스", "012450.KS");
+        tickerMap.put("HD현대중공업", "329180.KS");
+        tickerMap.put("삼성물산", "028260.KS");
+        tickerMap.put("셀트리온", "068270.KS");
+        tickerMap.put("두산에너빌리티", "034020.KS");
+        tickerMap.put("크래프톤", "259960.KS");
+        tickerMap.put("삼성생명", "032830.KS");
+        tickerMap.put("한미반도체", "042700.KS");
+        tickerMap.put("삼성전기", "009150.KS");
+
+        // 코스닥
+        tickerMap.put("에코프로비엠", "247540.KQ");
+        tickerMap.put("에코프로", "086520.KQ");
+        tickerMap.put("알테오젠", "196170.KQ");
+        tickerMap.put("HLB", "028300.KQ");
+    }
+
+    private boolean isKoreanTicker(String ticker) {
+        return ticker.endsWith(".KS") || ticker.endsWith(".KQ");
     }
 
     public Long save(Long memberId,StockSaveRequest request){
@@ -237,7 +281,7 @@ public class StockService {
                     .path("regularMarketPrice")
                     .asDouble();
 
-            if (!ticker.endsWith(".KS")) {
+            if (!isKoreanTicker(ticker)) {
 
                 Double exchangeRate =
                         getUsdKrwRate();
