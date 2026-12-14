@@ -1,23 +1,23 @@
 package com.portfolio.stockmanager.controller;
 
+import com.portfolio.stockmanager.config.LoginSession;
 import com.portfolio.stockmanager.dto.AllocationResponse;
 import com.portfolio.stockmanager.service.ChartService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.CrossOrigin;
+
 import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5174")
 public class ChartApiController {
 
     private final ChartService chartService;
 
-    @GetMapping("api/chart/allocation/{memberId}")
-    public List<AllocationResponse> allocation(@PathVariable Long memberId){
-        return chartService.getAllocation(memberId);
+    @GetMapping("/api/chart/allocation")
+    public List<AllocationResponse> allocation(HttpServletRequest httpRequest){
+        return chartService.getAllocation(LoginSession.requireMemberId(httpRequest));
     }
 }

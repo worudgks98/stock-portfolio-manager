@@ -1,335 +1,283 @@
-import { useEffect, useState } from "react";
-import axios from "axios";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
+import api, { getErrorMessage } from "./api.js";
 import Header from "./components/layout/Header.jsx";
 import AuthScreen from "./components/auth/AuthScreen.jsx";
 import SummaryCards from "./components/dashboard/SummaryCards.jsx";
 import TopRanking from "./components/dashboard/TopRanking.jsx";
 import AllocationChart from "./components/dashboard/AllocationChart.jsx";
 import ProfitChart from "./components/dashboard/ProfitChart.jsx";
+import HistoryChart from "./components/dashboard/HistoryChart.jsx";
 import Toolbar from "./components/stocks/Toolbar.jsx";
 import StockForm from "./components/stocks/StockForm.jsx";
 import StockTable from "./components/stocks/StockTable.jsx";
-
+import SellDialog from "./components/stocks/SellDialog.jsx";
+import TradeHistory from "./components/trades/TradeHistory.jsx";
+import { signedWon } from "./format.js";
 import styles from "./App.module.css";
 
+// 서버가 10분마다 시세를 갱신하므로 화면은 1분마다 다시 불러온다.
+const POLL_INTERVAL_MS = 60_000;
+
 function App() {
+  // undefined: 로그인 여부 확인 중, null: 로그아웃 상태
+  const [member, setMember] = useState(undefined);
 
   const [stocks, setStocks] = useState([]);
+  const [trades, setTrades] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [historyDays, setHistoryDays] = useState(30);
+  const [tickers, setTickers] = useState([]);
 
-  const [stockName, setStockName] = useState("");
-  const [ticker, setTicker] = useState("");
-  const [buyPrice, setBuyPrice] = useState("");
-  const [currentPrice, setCurrentPrice] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [editingId, setEditingId] = useState(null);
+  const [editingStock, setEditingStock] = useState(null);
+  const [sellingStock, setSellingStock] = useState(null);
+  const [formKey, setFormKey] = useState(0);
+
   const [keyword, setKeyword] = useState("");
+  const [appliedKeyword, setAppliedKeyword] = useState("");
+  const [sortByRate, setSortByRate] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
-  const [memberName, setMemberName] = useState("");
-  const memberId = localStorage.getItem("memberId");
 
-  const loadStocks = () => {
+  // 세션이 만료되면(401) 로그인 화면으로 돌려보낸다.
+  useEffect(() => {
+    const id = api.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const url = error.config?.url ?? "";
+        if (error.response?.status === 401 && !url.includes("/api/members/login")) {
+          setMember(null);
+          setStocks([]);
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => api.interceptors.response.eject(id);
+  }, []);
 
-    const memberId =
-      localStorage.getItem("memberId");
-
-    axios
-      .get(
-        `http://localhost:8080/api/stocks/member/${memberId}`
-      )
-      .then((response) => {
-        setStocks(response.data);
+  const loadStocks = useCallback(() => {
+    return api
+      .get("/api/stocks")
+      .then((response) => setStocks(response.data))
+      .catch((error) => {
+        if (error.response?.status !== 401) {
+          console.warn(getErrorMessage(error, "종목을 불러오지 못했습니다."));
+        }
       });
+  }, []);
+
+  const loadTrades = useCallback(() => {
+    return api
+      .get("/api/trades")
+      .then((response) => setTrades(response.data))
+      .catch(() => {});
+  }, []);
+
+  const loadHistory = useCallback((days) => {
+    return api
+      .get("/api/dashboard/history", { params: { days } })
+      .then((response) => setHistory(response.data))
+      .catch(() => {});
+  }, []);
+
+  // 새로고침 시 서버 세션으로 로그인 상태 복원
+  useEffect(() => {
+    api
+      .get("/api/members/me")
+      .then((response) => setMember(response.data))
+      .catch(() => setMember(null));
+
+    api
+      .get("/api/stocks/tickers")
+      .then((response) => setTickers(response.data))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!member) return;
+    loadStocks();
+    loadTrades();
+  }, [member, loadStocks, loadTrades]);
+
+  useEffect(() => {
+    if (!member) return;
+    loadHistory(historyDays);
+  }, [member, historyDays, loadHistory]);
+
+  // 자동 갱신: 탭이 보이는 동안 주기적으로 다시 불러오기
+  useEffect(() => {
+    if (!member) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadStocks();
+        loadHistory(historyDays);
+      }
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [member, historyDays, loadStocks, loadHistory]);
+
+  const reloadAll = () => {
+    loadStocks();
+    loadTrades();
+    loadHistory(historyDays);
   };
 
-  useEffect(() => {
+  const resetForm = () => {
+    setEditingStock(null);
+    setFormKey((k) => k + 1);
+  };
 
-    const name =
-      localStorage.getItem("memberName");
+  const handleSaved = (message) => {
+    if (message) alert(message);
+    resetForm();
+    reloadAll();
+  };
 
-    if(name){
-      setMemberName(name);
-    }
-
-  }, []);
-
-  useEffect(() => {
-
-    if (!ticker) {
-      return;
-    }
-
-    loadCurrentPrice();
-
-  }, [ticker]);
-
-  useEffect(() => {
-    loadStocks();
-  }, []);
+  const handleSold = (result) => {
+    setSellingStock(null);
+    alert(
+      `매도 완료 · 실현손익 ${signedWon(result.realizedProfit)}` +
+        (result.remainingQuantity > 0
+          ? `\n남은 수량 ${result.remainingQuantity.toLocaleString()}주`
+          : "\n전량 매도되어 보유 목록에서 제외했습니다.")
+    );
+    if (editingStock?.id === sellingStock?.id) resetForm();
+    reloadAll();
+  };
 
   const deleteStock = (id) => {
-        axios
-          .delete(`http://localhost:8080/api/stocks/${id}`)
-          .then(() => {
-            loadStocks();
-          });
-      };
+    if (
+      !window.confirm(
+        "이 종목을 삭제할까요?\n매매 기록 없이 보유 목록에서만 지웁니다. 판 경우에는 '매도'를 이용하세요."
+      )
+    ) {
+      return;
+    }
+    api
+      .delete(`/api/stocks/${id}`)
+      .then(() => {
+        if (editingStock?.id === id) resetForm();
+        reloadAll();
+      })
+      .catch((error) => alert(getErrorMessage(error, "삭제에 실패했습니다.")));
+  };
 
   const editStock = (stock) => {
-
-    setEditingId(stock.id);
-
-    setStockName(stock.stockName);
-    setTicker(stock.ticker);
-    setBuyPrice(stock.buyPrice);
-    setCurrentPrice(stock.currentPrice);
-    setQuantity(stock.quantity);
-  };
-
-  const updateStock = () => {
-
-    const request = {
-      stockName,
-      ticker: ticker,
-      buyPrice: Number(buyPrice),
-      currentPrice: Number(currentPrice),
-      quantity: Number(quantity)
-    };
-
-    axios
-      .put(
-        `http://localhost:8080/api/stocks/${editingId}`,
-        request
-      )
-      .then(() => {
-
-        setEditingId(null);
-
-        setStockName("");
-        setTicker("");
-        setBuyPrice("");
-        setCurrentPrice("");
-        setQuantity("");
-
-        loadStocks();
-      });
-  };
-
-  const searchStock = () => {
-
-    const memberId =
-      localStorage.getItem("memberId");
-
-    axios
-      .get(
-        `http://localhost:8080/api/stocks/search?memberId=${memberId}&keyword=${keyword}`
-      )
-      .then((response) => {
-        setStocks(response.data);
-      });
-  };
-
-  const sortByProfitRate = () => {
-
-    const memberId =
-      localStorage.getItem("memberId");
-
-    axios
-      .get(
-        `http://localhost:8080/api/stocks/sort/profit-rate/${memberId}`
-      )
-      .then((response) => {
-        setStocks(response.data);
-      });
-  };
-
-  const loadCurrentPrice = () => {
-
-    axios
-      .get(
-        `http://localhost:8080/api/stocks/price/${ticker}`
-      )
-      .then((response) => {
-
-        setCurrentPrice(
-          Math.round(response.data)
-        );
-
-      });
-  };
-
-  const loadTicker = () => {
-
-    axios
-      .get(
-        `http://localhost:8080/api/stocks/ticker?stockName=${stockName}`
-      )
-      .then((response) => {
-
-        setTicker(response.data);
-
-        return axios.get(
-          `http://localhost:8080/api/stocks/price/${response.data}`
-        );
-
-      })
-      .then((response) => {
-
-        setCurrentPrice(
-          response.data
-        );
-
-      })
-      .catch(() => {
-
-        alert("등록되지 않은 종목입니다.");
-
-      });
-  };
-
-  const addStock = () => {
-
-      const request = {
-        stockName: stockName,
-        ticker: ticker,
-        buyPrice: Number(buyPrice),
-        currentPrice: Number(currentPrice),
-        quantity: Number(quantity)
-      };
-
-      const memberId =
-        localStorage.getItem("memberId");
-
-      axios.post(
-        `http://localhost:8080/api/stocks/${memberId}`,
-        request
-      )
-      .then(() => {
-
-        setStockName("");
-        setTicker("");
-        setBuyPrice("");
-        setCurrentPrice("");
-        setQuantity("");
-
-        loadStocks();
-      });
-    };
-
-  const signup = () => {
-
-    axios.post(
-      "http://localhost:8080/api/members",
-      {
-        email,
-        password,
-        name
-      }
-    )
-    .then(() => {
-
-      alert("회원가입 성공");
-
-      setEmail("");
-      setPassword("");
-      setName("");
-    });
-  };
-
-  const login = () => {
-
-    axios.post(
-      "http://localhost:8080/api/members/login",
-      {
-        email: loginEmail,
-        password: loginPassword
-      }
-    )
-    .then((response) => {
-
-        console.log(response.data);
-
-      localStorage.setItem(
-        "memberId",
-        response.data.id
-      );
-
-      localStorage.setItem(
-        "memberName",
-        response.data.name
-      );
-
-      setMemberName(
-        response.data.name
-      );
-
-      alert("로그인 성공");
-
-      window.location.reload();
-    });
-  };
-  const logout = () => {
-
-    localStorage.removeItem("memberId");
-    localStorage.removeItem("memberName");
-
-    alert("로그아웃 되었습니다.");
-
-    window.location.reload();
+    setEditingStock(stock);
+    window.scrollTo({ top: document.getElementById("stock-form")?.offsetTop - 16 || 0, behavior: "smooth" });
   };
 
   const refreshPrices = () => {
+    setRefreshing(true);
+    api
+      .post("/api/stocks/refresh")
+      .then((response) => {
+        const { updated } = response.data;
+        if (updated < stocks.length) {
+          alert(`가격 갱신: ${updated}/${stocks.length}개 성공 (일부 종목은 조회에 실패했습니다)`);
+        }
+        reloadAll();
+      })
+      .catch((error) => alert(getErrorMessage(error, "가격 갱신에 실패했습니다.")))
+      .finally(() => setRefreshing(false));
+  };
 
-    axios
-      .post(
-        "http://localhost:8080/api/stocks/refresh"
-      )
+  const signup = () => {
+    api
+      .post("/api/members", { email, password, name })
       .then(() => {
+        alert("회원가입 성공! 로그인해 주세요.");
+        setEmail("");
+        setPassword("");
+        setName("");
+      })
+      .catch((error) => alert(getErrorMessage(error, "회원가입에 실패했습니다.")));
+  };
 
-        alert("가격 갱신 완료");
+  const login = () => {
+    api
+      .post("/api/members/login", {
+        email: loginEmail,
+        password: loginPassword,
+      })
+      .then((response) => {
+        setLoginEmail("");
+        setLoginPassword("");
+        setMember(response.data);
+      })
+      .catch((error) => alert(getErrorMessage(error, "로그인에 실패했습니다.")));
+  };
 
-        loadStocks();
-
+  const logout = () => {
+    api
+      .post("/api/members/logout")
+      .catch(() => {})
+      .finally(() => {
+        setMember(null);
+        setStocks([]);
+        setTrades([]);
+        setHistory([]);
+        setEditingStock(null);
+        setSellingStock(null);
+        setKeyword("");
+        setAppliedKeyword("");
       });
   };
 
-  const totalInvestment = stocks.reduce(
-    (sum, stock) => sum + stock.investment,
-    0
+  // 검색·정렬은 화면에서만 적용 (대시보드 합계는 항상 전체 기준)
+  const visibleStocks = useMemo(() => {
+    const q = appliedKeyword.trim().toLowerCase();
+    const filtered = q
+      ? stocks.filter(
+          (s) =>
+            s.stockName?.toLowerCase().includes(q) || s.ticker?.toLowerCase().includes(q)
+        )
+      : stocks;
+    return sortByRate
+      ? [...filtered].sort((a, b) => b.profitRate - a.profitRate)
+      : filtered;
+  }, [stocks, appliedKeyword, sortByRate]);
+
+  const heldTickers = useMemo(() => new Set(stocks.map((s) => s.ticker)), [stocks]);
+
+  const lastUpdated = useMemo(
+    () =>
+      stocks.reduce(
+        (latest, s) =>
+          s.priceUpdatedAt && (!latest || s.priceUpdatedAt > latest) ? s.priceUpdatedAt : latest,
+        null
+      ),
+    [stocks]
   );
 
-  const totalCurrentValue = stocks.reduce(
-    (sum, stock) => sum + stock.currentValue,
-    0
-  );
-
-  const totalProfit = stocks.reduce(
-    (sum, stock) => sum + stock.profit,
-    0
-  );
+  const totalInvestment = stocks.reduce((sum, stock) => sum + stock.investment, 0);
+  const totalCurrentValue = stocks.reduce((sum, stock) => sum + stock.currentValue, 0);
+  const totalProfit = stocks.reduce((sum, stock) => sum + stock.profit, 0);
+  const realizedProfit = trades.reduce((sum, trade) => sum + (trade.realizedProfit ?? 0), 0);
 
   const topStocks = [...stocks]
-    .sort(
-      (a, b) =>
-        b.profitRate - a.profitRate
-    )
+    .sort((a, b) => b.profitRate - a.profitRate)
     .slice(0, 3);
 
   const chartData = stocks.map((stock) => ({
     name: stock.stockName,
-    value: stock.currentValue
+    value: stock.currentValue,
   }));
 
   const profitChartData = stocks.map((stock) => ({
     name: stock.stockName,
-    profit: stock.profit
+    profit: stock.profit,
   }));
 
-  if (!memberId) {
+  if (member === undefined) {
+    return null;
+  }
+
+  if (!member) {
     return (
       <AuthScreen
         email={email}
@@ -350,14 +298,17 @@ function App() {
 
   return (
     <div className={styles.page}>
-      <Header memberName={memberName} onLogout={logout} />
+      <Header memberName={member.name} onLogout={logout} />
 
       <div className={styles.container}>
         <SummaryCards
           totalInvestment={totalInvestment}
           totalCurrentValue={totalCurrentValue}
           totalProfit={totalProfit}
+          realizedProfit={realizedProfit}
         />
+
+        <HistoryChart history={history} days={historyDays} onChangeDays={setHistoryDays} />
 
         <div className={styles.twoCol}>
           <TopRanking topStocks={topStocks} />
@@ -369,33 +320,50 @@ function App() {
         <Toolbar
           keyword={keyword}
           setKeyword={setKeyword}
-          onSearch={searchStock}
-          onShowAll={loadStocks}
-          onSortByProfitRate={sortByProfitRate}
+          onSearch={() => setAppliedKeyword(keyword)}
+          onShowAll={() => {
+            setKeyword("");
+            setAppliedKeyword("");
+            setSortByRate(false);
+          }}
+          sortByRate={sortByRate}
+          onToggleSort={() => setSortByRate((v) => !v)}
           onRefreshPrices={refreshPrices}
+          refreshing={refreshing}
+          lastUpdated={lastUpdated}
         />
 
-        <StockForm
-          stockName={stockName}
-          setStockName={setStockName}
-          buyPrice={buyPrice}
-          setBuyPrice={setBuyPrice}
-          currentPrice={currentPrice}
-          quantity={quantity}
-          setQuantity={setQuantity}
-          editingId={editingId}
-          onLoadTicker={loadTicker}
-          onAdd={addStock}
-          onUpdate={updateStock}
-        />
+        <div id="stock-form">
+          <StockForm
+            key={editingStock ? `edit-${editingStock.id}` : `new-${formKey}`}
+            tickers={tickers}
+            heldTickers={heldTickers}
+            editingStock={editingStock}
+            onSaved={handleSaved}
+            onCancel={resetForm}
+          />
+        </div>
 
         <StockTable
-          stocks={stocks}
-          memberId={memberId}
+          stocks={visibleStocks}
+          emptyMessage={
+            stocks.length > 0 && appliedKeyword ? "검색 결과가 없습니다." : undefined
+          }
           onEdit={editStock}
           onDelete={deleteStock}
+          onSell={setSellingStock}
         />
+
+        <TradeHistory trades={trades} />
       </div>
+
+      {sellingStock && (
+        <SellDialog
+          stock={sellingStock}
+          onClose={() => setSellingStock(null)}
+          onSold={handleSold}
+        />
+      )}
     </div>
   );
 }

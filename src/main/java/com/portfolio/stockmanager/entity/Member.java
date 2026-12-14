@@ -29,5 +29,6 @@ public class Member {
     private String name;
 
     @OneToMany(mappedBy = "member")
+    @Builder.Default
     private List<Stock> stocks = new ArrayList<>();
 }

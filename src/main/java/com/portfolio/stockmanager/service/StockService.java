@@ -1,29 +1,35 @@
 package com.portfolio.stockmanager.service;
 
+import com.portfolio.stockmanager.dto.BuyResponse;
+import com.portfolio.stockmanager.dto.PriceQuote;
+import com.portfolio.stockmanager.dto.SellRequest;
+import com.portfolio.stockmanager.dto.SellResponse;
 import com.portfolio.stockmanager.dto.StockResponse;
 import com.portfolio.stockmanager.dto.StockSaveRequest;
+import com.portfolio.stockmanager.dto.TickerResponse;
+import com.portfolio.stockmanager.dto.TradeResponse;
 import com.portfolio.stockmanager.entity.Member;
 import com.portfolio.stockmanager.entity.Stock;
+import com.portfolio.stockmanager.entity.Trade;
+import com.portfolio.stockmanager.entity.TradeType;
+import com.portfolio.stockmanager.exception.ApiException;
 import com.portfolio.stockmanager.repository.MemberRepository;
 import com.portfolio.stockmanager.repository.StockRepository;
+import com.portfolio.stockmanager.repository.TradeRepository;
+import com.portfolio.stockmanager.util.Tickers;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import java.util.Locale;
 import java.util.Map;
-import java.util.HashMap;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -31,360 +37,273 @@ public class StockService {
 
     private final StockRepository stockRepository;
     private final MemberRepository memberRepository;
-    private final Map<String, String> tickerMap =
-            new HashMap<>();
+    private final TradeRepository tradeRepository;
+    private final PriceService priceService;
+    private final TickerCatalog tickerCatalog;
 
-    {
-        tickerMap.put("Apple", "AAPL");
-        tickerMap.put("Nvidia", "NVDA");
-        tickerMap.put("Tesla", "TSLA");
-        tickerMap.put("Microsoft", "MSFT");
-        tickerMap.put("Amazon", "AMZN");
-        tickerMap.put("Google", "GOOGL");
-        tickerMap.put("Meta", "META");
-        tickerMap.put("Netflix", "NFLX");
-        tickerMap.put("AMD", "AMD");
-        tickerMap.put("Broadcom", "AVGO");
-
-        tickerMap.put("Intel", "INTC");
-        tickerMap.put("Qualcomm", "QCOM");
-        tickerMap.put("Adobe", "ADBE");
-        tickerMap.put("Salesforce", "CRM");
-        tickerMap.put("Oracle", "ORCL");
-        tickerMap.put("Berkshire Hathaway", "BRK-B");
-        tickerMap.put("CocaCola", "KO");
-        tickerMap.put("Pepsi", "PEP");
-        tickerMap.put("Disney", "DIS");
-        tickerMap.put("PayPal", "PYPL");
-
-        tickerMap.put("TSMC", "TSM");
-        tickerMap.put("Palantir", "PLTR");
-        tickerMap.put("ASML", "ASML");
-        tickerMap.put("Micron", "MU");
-        tickerMap.put("Arm", "ARM");
-        tickerMap.put("Uber", "UBER");
-        tickerMap.put("Shopify", "SHOP");
-        tickerMap.put("Coinbase", "COIN");
-        tickerMap.put("Spotify", "SPOT");
-        tickerMap.put("Costco", "COST");
-        tickerMap.put("Walmart", "WMT");
-        tickerMap.put("Nike", "NKE");
-        tickerMap.put("McDonalds", "MCD");
-        tickerMap.put("JPMorgan", "JPM");
-        tickerMap.put("Visa", "V");
-        tickerMap.put("Mastercard", "MA");
-        tickerMap.put("Eli Lilly", "LLY");
-        tickerMap.put("Novo Nordisk", "NVO");
-
-        tickerMap.put("SPY", "SPY");
-        tickerMap.put("QQQ", "QQQ");
-        tickerMap.put("SOXX", "SOXX");
-        tickerMap.put("SCHD", "SCHD");
-
-        tickerMap.put("삼성전자", "005930.KS");
-        tickerMap.put("SK하이닉스", "000660.KS");
-        tickerMap.put("NAVER", "035420.KS");
-        tickerMap.put("카카오", "035720.KS");
-        tickerMap.put("LG에너지솔루션", "373220.KS");
-        tickerMap.put("현대차", "005380.KS");
-        tickerMap.put("기아", "000270.KS");
-        tickerMap.put("삼성바이오로직스", "207940.KS");
-        tickerMap.put("POSCO홀딩스", "005490.KS");
-        tickerMap.put("KB금융", "105560.KS");
-
-        tickerMap.put("신한지주", "055550.KS");
-        tickerMap.put("하나금융지주", "086790.KS");
-        tickerMap.put("LG화학", "051910.KS");
-        tickerMap.put("삼성SDI", "006400.KS");
-        tickerMap.put("LG전자", "066570.KS");
-        tickerMap.put("현대모비스", "012330.KS");
-        tickerMap.put("카카오뱅크", "323410.KS");
-        tickerMap.put("카카오페이", "377300.KS");
-        tickerMap.put("SK텔레콤", "017670.KS");
-        tickerMap.put("KT", "030200.KS");
-
-        tickerMap.put("한화에어로스페이스", "012450.KS");
-        tickerMap.put("HD현대중공업", "329180.KS");
-        tickerMap.put("삼성물산", "028260.KS");
-        tickerMap.put("셀트리온", "068270.KS");
-        tickerMap.put("두산에너빌리티", "034020.KS");
-        tickerMap.put("크래프톤", "259960.KS");
-        tickerMap.put("삼성생명", "032830.KS");
-        tickerMap.put("한미반도체", "042700.KS");
-        tickerMap.put("삼성전기", "009150.KS");
-
-        // 코스닥
-        tickerMap.put("에코프로비엠", "247540.KQ");
-        tickerMap.put("에코프로", "086520.KQ");
-        tickerMap.put("알테오젠", "196170.KQ");
-        tickerMap.put("HLB", "028300.KQ");
-    }
-
-    private boolean isKoreanTicker(String ticker) {
-        return ticker.endsWith(".KS") || ticker.endsWith(".KQ");
-    }
-
-    public Long save(Long memberId,StockSaveRequest request){
-
-        System.out.println("stockName = " + request.getStockName());
-        System.out.println("ticker =" + request.getTicker());
-        System.out.println("quantity = " + request.getQuantity());
-        System.out.println("buyPrice = " + request.getBuyPrice());
-        System.out.println("currentPrice = " + request.getCurrentPrice());
+    /**
+     * 매수. 이미 같은 티커를 보유하고 있으면 수량을 합치고 평균 매수가를 다시 계산한다.
+     */
+    @Transactional
+    public BuyResponse buy(Long memberId, StockSaveRequest request){
 
         Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new IllegalArgumentException("회원 없음"));
+                .orElseThrow(ApiException::unauthorized);
 
-        Stock stock = Stock.builder()
-                .stockName(request.getStockName())
-                .ticker(request.getTicker())
-                .quantity(request.getQuantity())
-                .buyPrice(request.getBuyPrice())
-                .currentPrice(request.getCurrentPrice())
+        String ticker = request.getTicker().trim();
+        Optional<PriceQuote> quote = priceService.getQuote(ticker);
+        Double buyRate = resolveBuyRate(ticker, request.getBuyExchangeRate(), quote);
+
+        List<Stock> holdings =
+                stockRepository.findByMemberIdAndTickerOrderByIdAsc(memberId, ticker);
+
+        boolean merged = !holdings.isEmpty();
+        Stock stock;
+
+        if (merged) {
+            stock = holdings.get(0);
+        } else {
+            stock = Stock.builder()
+                    .stockName(request.getStockName().trim())
+                    .ticker(ticker)
+                    .quantity(0)
+                    .buyPrice(0)
+                    .member(member)
+                    .build();
+        }
+
+        stock.addBuy(request.getQuantity(), request.getBuyPrice(), buyRate);
+        applyQuoteOrFallback(stock, quote, request);
+        stockRepository.save(stock);
+
+        tradeRepository.save(Trade.builder()
                 .member(member)
-                .build();
+                .stockName(stock.getStockName())
+                .ticker(ticker)
+                .type(TradeType.BUY)
+                .quantity(request.getQuantity())
+                .price(request.getBuyPrice())
+                .priceUsd(buyRate == null ? null : request.getBuyPrice() / buyRate)
+                .exchangeRate(buyRate)
+                .tradedAt(LocalDateTime.now())
+                .build());
 
-        return stockRepository.save(stock).getId();
+        return new BuyResponse(stock.getId(), merged, stock.getQuantity(), stock.getBuyPrice());
     }
 
+    /**
+     * 매도. 실현손익 = (매도가 − 평균 매수가) × 수량. 전량 매도하면 보유 목록에서 제거한다.
+     */
+    @Transactional
+    public SellResponse sell(Long memberId, Long id, SellRequest request) {
+
+        Stock stock = findOwnedStock(memberId, id);
+        int sellQuantity = request.getQuantity();
+        int holding = stock.getQuantity() == null ? 0 : stock.getQuantity();
+
+        if (sellQuantity > holding) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "보유 수량(" + holding + "주)보다 많이 팔 수 없습니다.");
+        }
+
+        int buyPrice = stock.getBuyPrice() == null ? 0 : stock.getBuyPrice();
+        long realizedProfit = (long) (request.getPrice() - buyPrice) * sellQuantity;
+
+        Double rate = stock.isForeign()
+                ? Optional.ofNullable(request.getExchangeRate()).orElse(stock.getExchangeRate())
+                : null;
+
+        tradeRepository.save(Trade.builder()
+                .member(stock.getMember())
+                .stockName(stock.getStockName())
+                .ticker(stock.getTicker())
+                .type(TradeType.SELL)
+                .quantity(sellQuantity)
+                .price(request.getPrice())
+                .priceUsd(rate == null ? null : request.getPrice() / rate)
+                .exchangeRate(rate)
+                .realizedProfit(realizedProfit)
+                .tradedAt(LocalDateTime.now())
+                .build());
+
+        int remaining = holding - sellQuantity;
+
+        if (remaining == 0) {
+            stockRepository.delete(stock);
+        } else {
+            stock.reduceQuantity(sellQuantity);
+        }
+
+        return new SellResponse(realizedProfit, remaining);
+    }
+
+    @Transactional(readOnly = true)
     public List<StockResponse> findAll(Long memberId){
 
         return stockRepository.findByMemberId(memberId)
                 .stream()
                 .map(StockResponse::new)
-                .collect(Collectors.toList());
+                .toList();
     }
 
+    /** 보유 정보 직접 수정 (입력 실수 정정용, 매매 기록은 남기지 않음) */
     @Transactional
-    public Long update(Long id,StockSaveRequest request){
+    public Long update(Long memberId, Long id, StockSaveRequest request){
 
-        Stock stock = stockRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("종목이 없습니다."));
+        Stock stock = findOwnedStock(memberId, id);
 
-        stock.update(request.getStockName(),
-                request.getTicker(),
+        String ticker = request.getTicker().trim();
+        Optional<PriceQuote> quote = priceService.getQuote(ticker);
+
+        stock.update(request.getStockName().trim(),
+                ticker,
                 request.getQuantity(),
                 request.getBuyPrice(),
-                request.getCurrentPrice()
+                resolveBuyRate(ticker, request.getBuyExchangeRate(), quote)
         );
+
+        applyQuoteOrFallback(stock, quote, request);
 
         return stock.getId();
     }
 
     @Transactional
-    public void delete(Long id){
+    public void delete(Long memberId, Long id){
 
-        Stock stock = stockRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("종목이 없습니다."));
-
-        stockRepository.delete(stock);
+        stockRepository.delete(findOwnedStock(memberId, id));
     }
 
-    public List<StockResponse> search(
-            Long memberId,
-            String keyword
-    ) {
+    @Transactional(readOnly = true)
+    public List<TradeResponse> findTrades(Long memberId) {
+
+        return tradeRepository.findByMemberIdOrderByTradedAtDescIdDesc(memberId)
+                .stream()
+                .map(TradeResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockResponse> search(Long memberId, String keyword) {
+
+        String normalized = keyword == null
+                ? ""
+                : keyword.trim().toLowerCase(Locale.ROOT);
 
         return stockRepository
                 .findByMemberId(memberId)
                 .stream()
-                .filter(stock ->
-                        stock.getStockName()
-                                .contains(keyword))
+                .filter(stock -> stock.getStockName() != null
+                        && stock.getStockName()
+                                .toLowerCase(Locale.ROOT)
+                                .contains(normalized))
                 .map(StockResponse::new)
                 .toList();
     }
 
-    public List<StockResponse> sortByProfit(){
-
-        return stockRepository.findAll()
-                .stream()
-                .map(StockResponse::new)
-                .sorted(
-                        Comparator.comparing(
-                                StockResponse::getProfitRate
-                        ).reversed()
-                )
-                .toList();
-    }
-
-    public Page<StockResponse> findPage(Pageable pageable){
-
-        return stockRepository
-                .findAll(pageable)
-                .map(StockResponse::new);
-    }
-
+    @Transactional(readOnly = true)
     public List<StockResponse> sortByProfitRate(Long memberId) {
 
         return stockRepository.findByMemberId(memberId)
                 .stream()
                 .map(StockResponse::new)
-                .sorted(
-                        (a, b) ->
-                                Double.compare(
-                                        b.getProfitRate(),
-                                        a.getProfitRate()
-                                )
-                )
+                .sorted(Comparator.comparing(StockResponse::getProfitRate).reversed())
                 .toList();
     }
 
-    public Double getPrice(String ticker) {
-
-        try {
-
-            String url =
-                    "https://query1.finance.yahoo.com/v8/finance/chart/"
-                            + ticker;
-
-            RestTemplate restTemplate =
-                    new RestTemplate();
-
-            HttpHeaders headers =
-                    new HttpHeaders();
-
-            headers.set(
-                    "User-Agent",
-                    "Mozilla/5.0"
-            );
-
-            HttpEntity<String> entity =
-                    new HttpEntity<>(headers);
-
-            ResponseEntity<String> response =
-                    restTemplate.exchange(
-                            url,
-                            HttpMethod.GET,
-                            entity,
-                            String.class
-                    );
-
-            String json =
-                    response.getBody();
-
-            System.out.println(json);
-
-            ObjectMapper mapper =
-                    new ObjectMapper();
-
-            JsonNode root =
-                    mapper.readTree(json);
-
-            Double price = root
-                    .path("chart")
-                    .path("result")
-                    .get(0)
-                    .path("meta")
-                    .path("regularMarketPrice")
-                    .asDouble();
-
-            if (!isKoreanTicker(ticker)) {
-
-                Double exchangeRate =
-                        getUsdKrwRate();
-
-                price = price * exchangeRate;
-            }
-
-            return price;
-
-        } catch (Exception e) {
-
-            System.out.println(
-                    "가격 조회 실패 : " + ticker
-            );
-            e.printStackTrace();
-
-            return null;
-        }
-    }
+    /** 로그인한 회원의 종목 현재가 갱신. 갱신된 종목 수를 반환. */
     @Transactional
-    public void refreshPrices() {
+    public int refreshPrices(Long memberId) {
 
-        List<Stock> stocks =
-                stockRepository.findAll();
-
-        for (Stock stock : stocks) {
-
-            Double price =
-                    getPrice(stock.getTicker());
-
-            System.out.println(
-                    stock.getTicker()
-                            + " old="
-                            + stock.getCurrentPrice()
-                            + " new="
-                            + price
-            );
-
-            if(price != null){
-                stock.updateCurrentPrice(
-                        price.intValue()
-                );
-            }
-        }
+        return applyQuotes(stockRepository.findByMemberId(memberId));
     }
 
-    public String findTicker(String stockName) {
+    /** 스케줄러용: 전체 종목 현재가 갱신. 보유 종목이 있는 회원 id 목록을 반환. */
+    @Transactional
+    public Set<Long> refreshAllPrices() {
 
-        return tickerMap.get(stockName);
+        List<Stock> stocks = stockRepository.findAll();
+        applyQuotes(stocks);
+
+        return stocks.stream()
+                .map(stock -> stock.getMember().getId())
+                .collect(Collectors.toSet());
+    }
+
+    public Optional<PriceQuote> getQuote(String ticker) {
+        return priceService.getQuote(ticker);
     }
 
     public Double getUsdKrwRate() {
-
-        try {
-
-            String url =
-                    "https://query1.finance.yahoo.com/v8/finance/chart/KRW=X";
-
-            RestTemplate restTemplate =
-                    new RestTemplate();
-
-            HttpHeaders headers =
-                    new HttpHeaders();
-
-            headers.set(
-                    "User-Agent",
-                    "Mozilla/5.0"
-            );
-
-            HttpEntity<String> entity =
-                    new HttpEntity<>(headers);
-
-            ResponseEntity<String> response =
-                    restTemplate.exchange(
-                            url,
-                            HttpMethod.GET,
-                            entity,
-                            String.class
-                    );
-
-            String json =
-                    response.getBody();
-
-            ObjectMapper mapper =
-                    new ObjectMapper();
-
-            JsonNode root =
-                    mapper.readTree(json);
-
-            return root
-                    .path("chart")
-                    .path("result")
-                    .get(0)
-                    .path("meta")
-                    .path("regularMarketPrice")
-                    .asDouble();
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
-
-            return null;
-        }
+        return priceService.getUsdKrwRate();
     }
 
+    public Optional<String> findTicker(String stockName) {
+        return tickerCatalog.findTicker(stockName);
+    }
+
+    public List<TickerResponse> tickers() {
+        return tickerCatalog.list();
+    }
+
+    // 같은 티커는 한 번만 조회
+    private int applyQuotes(List<Stock> stocks) {
+
+        Set<String> tickers = stocks.stream()
+                .map(Stock::getTicker)
+                .filter(Tickers::isValid)
+                .collect(Collectors.toSet());
+
+        Map<String, PriceQuote> quotes = priceService.getQuotes(tickers);
+
+        int updated = 0;
+
+        for (Stock stock : stocks) {
+            PriceQuote quote = quotes.get(stock.getTicker());
+            if (quote != null) {
+                stock.applyQuote(quote);
+                updated++;
+            }
+        }
+
+        return updated;
+    }
+
+    // 다른 회원의 종목이면 존재하지 않는 것처럼 처리
+    private Stock findOwnedStock(Long memberId, Long id) {
+
+        return stockRepository.findByIdAndMemberId(id, memberId)
+                .orElseThrow(() -> ApiException.notFound("종목이 없습니다."));
+    }
+
+    // 해외 종목은 매수 환율이 필요. 입력이 없으면 현재 환율을 사용한다.
+    private Double resolveBuyRate(String ticker, Double requested, Optional<PriceQuote> quote) {
+
+        if (Tickers.isKorean(ticker)) {
+            return null;
+        }
+
+        if (requested != null) {
+            return requested;
+        }
+
+        return quote.map(PriceQuote::exchangeRate)
+                .or(() -> Optional.ofNullable(priceService.getUsdKrwRate()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_GATEWAY,
+                        "환율을 조회하지 못했습니다. 매수 환율을 직접 입력해 주세요."));
+    }
+
+    // 시세 조회에 실패하면 클라이언트가 보낸 현재가 → 매수가 순으로 사용
+    private void applyQuoteOrFallback(Stock stock, Optional<PriceQuote> quote, StockSaveRequest request) {
+
+        if (quote.isPresent()) {
+            stock.applyQuote(quote.get());
+            return;
+        }
+
+        if (request.getCurrentPrice() != null) {
+            stock.updateCurrentPrice(request.getCurrentPrice());
+        } else if (stock.getCurrentPrice() == null) {
+            stock.updateCurrentPrice(stock.getBuyPrice());
+        }
+    }
 }

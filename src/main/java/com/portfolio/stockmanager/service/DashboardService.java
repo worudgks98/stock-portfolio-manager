@@ -2,9 +2,12 @@ package com.portfolio.stockmanager.service;
 
 import com.portfolio.stockmanager.dto.DashboardResponse;
 import com.portfolio.stockmanager.entity.Stock;
+import com.portfolio.stockmanager.entity.TradeType;
 import com.portfolio.stockmanager.repository.StockRepository;
+import com.portfolio.stockmanager.repository.TradeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -13,31 +16,31 @@ import java.util.List;
 public class DashboardService {
 
     private final StockRepository stockRepository;
+    private final TradeRepository tradeRepository;
 
-    public DashboardResponse getDashboard(Long memberid){
+    @Transactional(readOnly = true)
+    public DashboardResponse getDashboard(Long memberId){
 
-        List<Stock> stocks = stockRepository.findByMemberId(memberid);
+        List<Stock> stocks = stockRepository.findByMemberId(memberId);
 
         long totalInvestment = 0;
-        long totalcurrentValue = 0;
+        long totalCurrentValue = 0;
 
         for(Stock stock : stocks){
-            totalInvestment +=
-                    (long) stock.getQuantity()
-                    *stock.getBuyPrice();
-
-            totalcurrentValue +=
-                    (long) stock.getQuantity()
-                    *stock.getCurrentPrice();
+            totalInvestment += stock.getInvestment();
+            totalCurrentValue += stock.getCurrentValue();
         }
 
-        long profit = totalcurrentValue - totalInvestment;
+        long profit = totalCurrentValue - totalInvestment;
 
         double profitRate = 0.0;
 
-        if(totalInvestment !=0){
+        if(totalInvestment != 0){
             profitRate = (double) profit/totalInvestment*100;
         }
-        return new DashboardResponse(totalInvestment,totalcurrentValue,profit,profitRate);
+
+        long realizedProfit = tradeRepository.sumRealizedProfit(memberId, TradeType.SELL);
+
+        return new DashboardResponse(totalInvestment, totalCurrentValue, profit, profitRate, realizedProfit);
     }
 }

@@ -12,7 +12,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 760px;
+  min-width: 980px;
 }
 
 .table thead th {
@@ -28,8 +28,7 @@
   white-space: nowrap;
 }
 
-.table thead th:first-child,
-.table thead th:nth-child(2) {
+.table thead th:first-child {
   text-align: left;
 }
 
@@ -114,4 +113,41 @@
   text-align: center;
   color: var(--text-subtle);
   font-size: 14px;
+}
+
+.sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-subtle);
+}
+
+.currencyTag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-color);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.iconBtnSell:hover {
+  color: var(--color-fall);
+  border-color: var(--color-fall);
+}
+
+.table tbody td.nameCell {
+  text-align: left;
+}
+
+.table tbody td.actionsCell {
+  text-align: center;
+}
+
+.table .rise {
+  color: var(--color-rise);
+}
+
+.table .fall {
+  color: var(--color-fall);
 }

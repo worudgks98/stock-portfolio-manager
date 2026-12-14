@@ -1,36 +1,46 @@
 package com.portfolio.stockmanager.controller;
 
+import com.portfolio.stockmanager.config.LoginSession;
 import com.portfolio.stockmanager.dto.LoginRequest;
+import com.portfolio.stockmanager.dto.MemberResponse;
 import com.portfolio.stockmanager.dto.MemberSignupRequest;
-import com.portfolio.stockmanager.entity.Member;
 import com.portfolio.stockmanager.service.MemberService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/members")
-@CrossOrigin(origins = "http://localhost:5173")
 public class MemberApiController {
 
     private final MemberService memberService;
 
     @PostMapping
-    public Long signup(@RequestBody MemberSignupRequest request) {
-
+    @ResponseStatus(HttpStatus.CREATED)
+    public Long signup(@Valid @RequestBody MemberSignupRequest request) {
         return memberService.signup(request);
     }
 
     @PostMapping("/login")
-    public Member login(
-            @RequestBody LoginRequest request
-    ) {
+    public MemberResponse login(HttpServletRequest httpRequest,
+                                @Valid @RequestBody LoginRequest request) {
 
-        return memberService.login(request);
+        MemberResponse member = memberService.login(request);
+        LoginSession.login(httpRequest, member.getId());
+        return member;
     }
 
-    @GetMapping("/test")
-    public String test() {
-        return "member ok";
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(HttpServletRequest httpRequest) {
+        LoginSession.logout(httpRequest);
+    }
+
+    @GetMapping("/me")
+    public MemberResponse me(HttpServletRequest httpRequest) {
+        return memberService.findById(LoginSession.requireMemberId(httpRequest));
     }
 }
