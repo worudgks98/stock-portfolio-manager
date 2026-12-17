@@ -1,152 +1,79 @@
-# 📈 Stock Portfolio Manager
+# Stock Portfolio Manager
 
-실시간 주가와 환율을 활용한 주식 포트폴리오 관리 웹 애플리케이션
+한국·미국 주식의 매매 기록, 평균단가, 환율 손익을 원화 기준으로 관리하는 웹 애플리케이션입니다.
 
----
+![대시보드](README-images/main.png)
 
-## 🚀 Demo
+![매매와 보유 종목](README-images/dashboard.png)
 
-배포 후 추가 예정
+## 주요 기능
 
-Frontend:
+- **매매 관리:** 매수·매도 기록, 평균단가 자동 계산, 소수점 주식, 수수료·세금을 반영한 실현손익
+- **종목 조회:** 주요 종목 자동완성, 한국 종목코드와 미국 종목 이름·티커 검색
+- **시세 갱신:** 현재가와 환율을 10분마다 자동 갱신, 수동 갱신 지원
+- **환율 분석:** 미국 주식 손익을 주가 효과와 환율 효과로 분리
+- **대시보드:** 평가손익·실현손익, 일별 수익률 추이, 종목별 비중과 손익 차트
+- **회원:** 회원가입·로그인, 회원별 포트폴리오
 
-* https://your-app.vercel.app
+## 기술 스택
 
-Backend:
+| 구분 | 기술 |
+|---|---|
+| 백엔드 | Java 17, Spring Boot 4.1, Spring Data JPA, Spring Security |
+| 프론트엔드 | React 19, Vite, Recharts, Axios |
+| 데이터베이스 | MySQL 8 (테스트는 H2) |
+| 시세·환율 | Yahoo Finance |
 
-* https://your-api.onrender.com
+## 실행 방법
 
----
+Java 17, Node.js, MySQL이 필요합니다.
 
-## 🛠 Tech Stack
+**1. 데이터베이스 생성**
 
-### Backend
+```sql
+CREATE DATABASE stock_manager;
+```
 
-* Java 17
-* Spring Boot
-* Spring Data JPA
-* Spring Security
-* MySQL
-* Lombok
+**2. 백엔드 설정**
 
-### Frontend
+`src/main/resources/application.properties` 파일을 만듭니다. 테이블은 처음 실행할 때 자동으로 생성됩니다.
 
-* React
-* Axios
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/stock_manager
+spring.datasource.username=사용자명
+spring.datasource.password=비밀번호
+spring.jpa.hibernate.ddl-auto=update
+```
 
-### External API
+**3. 백엔드 실행** (http://localhost:8080)
 
-* Yahoo Finance API
-* USD/KRW Exchange Rate
+```bash
+./gradlew bootRun
+```
 
----
+**4. 프론트엔드 실행** (http://localhost:5173)
 
-## ✨ Features
+```bash
+cd portfolio-frontend
+npm install
+npm run dev
+```
 
-### Authentication
+## 테스트
 
-* 회원가입
-* 로그인
-* 로그아웃
-* BCrypt 비밀번호 암호화
+MySQL 없이 실행할 수 있습니다.
 
-### Portfolio Management
+```bash
+./gradlew test
+```
 
-* 종목 추가
-* 종목 수정
-* 종목 삭제
-* 회원별 포트폴리오 관리
+## 프로젝트 구조
 
-### Stock Analysis
-
-* 실시간 주가 조회
-* 미국 주식 지원
-* 한국 주식 지원
-* 실시간 환율 조회
-* 미국 주식 원화 환산
-
-### Performance Tracking
-
-* 총 투자금액 계산
-* 총 평가금액 계산
-* 총 손익 계산
-* 총 수익률 계산
-
-### Visualization
-
-* 포트폴리오 차트
-* 수익률 시각화
-
-### Utilities
-
-* 종목 검색
-* 수익률 정렬
-* 현재가 갱신
-
----
-
-## 📷 Screenshots
-
-### Main
-
-![Main](README-images/main.png)
-
-### Chart
-
-![Chart](README-images/chart.png)
-
-### Dashboard
-
-![Dashboard](README-images/dashboard.png)
----
-
-## 🗄 Database Structure
-
-### Member
-
-| Column   | Type   |
-| -------- | ------ |
-| id       | Long   |
-| email    | String |
-| password | String |
-| name     | String |
-
-### Stock
-
-| Column       | Type    |
-| ------------ | ------- |
-| id           | Long    |
-| stockName    | String  |
-| ticker       | String  |
-| quantity     | Integer |
-| buyPrice     | Integer |
-| currentPrice | Integer |
-| member_id    | Long    |
-
----
-
-## 📌 Project Architecture
-
-React Frontend
-
-⬇ REST API
-
-Spring Boot Backend
-
-⬇ JPA
-
-MySQL Database
-
-⬇
-
-Yahoo Finance API
-
----
-
-## 🔥 Future Improvements
-
-* 관심 종목 기능
-* 자동 주가 갱신
-* 알림 기능
-* AWS 배포
-* Docker 적용
+```
+├─ src/main/java/com/portfolio/stockmanager
+│  ├─ domain      회원, 종목, 매매, 추이 기록, 대시보드, 차트
+│  └─ global      설정, 예외 처리, 스케줄러, 공통 유틸
+├─ src/test       도메인·계층별 테스트
+└─ portfolio-frontend
+   └─ src         React 화면
+```
