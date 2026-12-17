@@ -22,11 +22,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -34,6 +37,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class StockService {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final StockRepository stockRepository;
     private final MemberRepository memberRepository;
@@ -47,12 +52,15 @@ public class StockService {
     @Transactional
     public BuyResponse buy(Long memberId, StockSaveRequest request){
 
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(ApiException::unauthorized);
-
+        LocalDateTime tradedAt = resolveTradedAt(request.getTradedDate());
         String ticker = request.getTicker().trim();
+
+        // 외부 조회를 먼저 끝내고 잠근다 (느린 응답 동안 잠금을 잡고 있지 않도록)
         Optional<PriceQuote> quote = priceService.getQuote(ticker);
         Double buyRate = resolveBuyRate(ticker, request.getBuyExchangeRate(), quote);
+        long fee = nullToZero(request.getFee());
+
+        Member member = lockMember(memberId);
 
         List<Stock> holdings =
                 stockRepository.findByMemberIdAndTickerOrderByIdAsc(memberId, ticker);
@@ -66,13 +74,13 @@ public class StockService {
             stock = Stock.builder()
                     .stockName(request.getStockName().trim())
                     .ticker(ticker)
-                    .quantity(0)
+                    .quantity(BigDecimal.ZERO)
                     .buyPrice(0)
                     .member(member)
                     .build();
         }
 
-        stock.addBuy(request.getQuantity(), request.getBuyPrice(), buyRate);
+        stock.addBuy(request.getQuantity(), request.getBuyPrice(), buyRate, fee);
         applyQuoteOrFallback(stock, quote, request);
         stockRepository.save(stock);
 
@@ -85,29 +93,40 @@ public class StockService {
                 .price(request.getBuyPrice())
                 .priceUsd(buyRate == null ? null : request.getBuyPrice() / buyRate)
                 .exchangeRate(buyRate)
-                .tradedAt(LocalDateTime.now())
+                .fee(fee)
+                .tradedAt(tradedAt)
                 .build());
 
         return new BuyResponse(stock.getId(), merged, stock.getQuantity(), stock.getBuyPrice());
     }
 
     /**
-     * 매도. 실현손익 = (매도가 − 평균 매수가) × 수량. 전량 매도하면 보유 목록에서 제거한다.
+     * 매도. 실현손익 = (매도가 − 평균 매수가) × 수량 − 매도 수수료 − 세금 − 매도분의 매수 수수료.
+     * 전량 매도하면 보유 목록에서 제거한다.
      */
     @Transactional
     public SellResponse sell(Long memberId, Long id, SellRequest request) {
 
-        Stock stock = findOwnedStock(memberId, id);
-        int sellQuantity = request.getQuantity();
-        int holding = stock.getQuantity() == null ? 0 : stock.getQuantity();
+        LocalDateTime tradedAt = resolveTradedAt(request.getTradedDate());
 
-        if (sellQuantity > holding) {
+        lockMember(memberId);
+        Stock stock = findOwnedStock(memberId, id);
+        BigDecimal sellQuantity = request.getQuantity();
+        BigDecimal holding = stock.getQuantity() == null ? BigDecimal.ZERO : stock.getQuantity();
+
+        if (sellQuantity.compareTo(holding) > 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "보유 수량(" + holding + "주)보다 많이 팔 수 없습니다.");
+                    "보유 수량(" + holding.stripTrailingZeros().toPlainString() + "주)보다 많이 팔 수 없습니다.");
         }
 
         int buyPrice = stock.getBuyPrice() == null ? 0 : stock.getBuyPrice();
-        long realizedProfit = (long) (request.getPrice() - buyPrice) * sellQuantity;
+        long fee = nullToZero(request.getFee());
+        long tax = nullToZero(request.getTax());
+        long buyFee = stock.reduceQuantity(sellQuantity);
+        long realizedProfit = sellQuantity
+                .multiply(BigDecimal.valueOf((long) request.getPrice() - buyPrice))
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact() - fee - tax - buyFee;
 
         Double rate = stock.isForeign()
                 ? Optional.ofNullable(request.getExchangeRate()).orElse(stock.getExchangeRate())
@@ -122,16 +141,16 @@ public class StockService {
                 .price(request.getPrice())
                 .priceUsd(rate == null ? null : request.getPrice() / rate)
                 .exchangeRate(rate)
+                .fee(fee)
+                .tax(tax)
                 .realizedProfit(realizedProfit)
-                .tradedAt(LocalDateTime.now())
+                .tradedAt(tradedAt)
                 .build());
 
-        int remaining = holding - sellQuantity;
+        BigDecimal remaining = stock.getQuantity();
 
-        if (remaining == 0) {
+        if (remaining.signum() == 0) {
             stockRepository.delete(stock);
-        } else {
-            stock.reduceQuantity(sellQuantity);
         }
 
         return new SellResponse(realizedProfit, remaining);
@@ -150,17 +169,23 @@ public class StockService {
     @Transactional
     public Long update(Long memberId, Long id, StockSaveRequest request){
 
-        Stock stock = findOwnedStock(memberId, id);
-
         String ticker = request.getTicker().trim();
         Optional<PriceQuote> quote = priceService.getQuote(ticker);
+        Double buyRate = resolveBuyRate(ticker, request.getBuyExchangeRate(), quote);
+
+        lockMember(memberId);
+        Stock stock = findOwnedStock(memberId, id);
 
         stock.update(request.getStockName().trim(),
                 ticker,
                 request.getQuantity(),
                 request.getBuyPrice(),
-                resolveBuyRate(ticker, request.getBuyExchangeRate(), quote)
+                buyRate
         );
+
+        if (request.getFee() != null) {
+            stock.setBuyFee(request.getFee());
+        }
 
         applyQuoteOrFallback(stock, quote, request);
 
@@ -170,6 +195,7 @@ public class StockService {
     @Transactional
     public void delete(Long memberId, Long id){
 
+        lockMember(memberId);
         stockRepository.delete(findOwnedStock(memberId, id));
     }
 
@@ -211,22 +237,17 @@ public class StockService {
     }
 
     /** 로그인한 회원의 종목 현재가 갱신. 갱신된 종목 수를 반환. */
-    @Transactional
     public int refreshPrices(Long memberId) {
 
-        return applyQuotes(stockRepository.findByMemberId(memberId));
+        return updatePrices(stockRepository.findTickersByMemberId(memberId), memberId);
     }
 
     /** 스케줄러용: 전체 종목 현재가 갱신. 보유 종목이 있는 회원 id 목록을 반환. */
-    @Transactional
     public Set<Long> refreshAllPrices() {
 
-        List<Stock> stocks = stockRepository.findAll();
-        applyQuotes(stocks);
+        updatePrices(stockRepository.findAllTickers(), null);
 
-        return stocks.stream()
-                .map(stock -> stock.getMember().getId())
-                .collect(Collectors.toSet());
+        return stockRepository.findMemberIds();
     }
 
     public Optional<PriceQuote> getQuote(String ticker) {
@@ -237,35 +258,59 @@ public class StockService {
         return priceService.getUsdKrwRate();
     }
 
-    public Optional<String> findTicker(String stockName) {
-        return tickerCatalog.findTicker(stockName);
+    /** 등록된 목록에서 먼저 찾고, 없으면 Yahoo에서 찾는다. */
+    public Optional<TickerResponse> findTicker(String query) {
+        return tickerCatalog.findTicker(query)
+                .or(() -> priceService.findTicker(query));
     }
 
     public List<TickerResponse> tickers() {
         return tickerCatalog.list();
     }
 
-    // 같은 티커는 한 번만 조회
-    private int applyQuotes(List<Stock> stocks) {
+    // 시세 조회(외부 호출)는 트랜잭션 밖에서 하고, 저장은 시세 컬럼만 짧게 한다. memberId가 null이면 전체 회원
+    private int updatePrices(Set<String> tickers, Long memberId) {
 
-        Set<String> tickers = stocks.stream()
-                .map(Stock::getTicker)
+        Set<String> validTickers = tickers.stream()
                 .filter(Tickers::isValid)
                 .collect(Collectors.toSet());
 
-        Map<String, PriceQuote> quotes = priceService.getQuotes(tickers);
-
         int updated = 0;
 
-        for (Stock stock : stocks) {
-            PriceQuote quote = quotes.get(stock.getTicker());
-            if (quote != null) {
-                stock.applyQuote(quote);
-                updated++;
-            }
+        for (PriceQuote quote : priceService.getQuotes(validTickers).values()) {
+            updated += stockRepository.updatePrice(
+                    quote.ticker(),
+                    memberId,
+                    (int) Math.round(quote.priceKrw()),
+                    quote.priceUsd(),
+                    quote.exchangeRate(),
+                    LocalDateTime.now());
         }
 
         return updated;
+    }
+
+    private Member lockMember(Long memberId) {
+        return memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(ApiException::unauthorized);
+    }
+
+    // 지난 날짜는 시각을 알 수 없으므로 0시로 저장한다
+    private static LocalDateTime resolveTradedAt(LocalDate date) {
+
+        LocalDateTime now = LocalDateTime.now(KST);
+
+        if (date == null || date.equals(now.toLocalDate())) {
+            return now;
+        }
+        if (date.isAfter(now.toLocalDate())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "거래일은 오늘 이후로 입력할 수 없습니다.");
+        }
+        return date.atStartOfDay();
+    }
+
+    private static long nullToZero(Long value) {
+        return value == null ? 0 : value;
     }
 
     // 다른 회원의 종목이면 존재하지 않는 것처럼 처리

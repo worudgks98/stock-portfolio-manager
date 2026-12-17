@@ -1,12 +1,11 @@
 import Icon from "../common/Icon.jsx";
-import { percent } from "../../format.js";
+import { percent, riseFallClass } from "../../format.js";
 import styles from "./SummaryCards.module.css";
 
 function Delta({ value }) {
-  const isRise = value >= 0;
   return (
-    <div className={`${styles.value} num ${styles.delta} ${isRise ? styles.rise : styles.fall}`}>
-      {value !== 0 && <Icon name={isRise ? "up" : "down"} size={18} strokeWidth={2.5} />}
+    <div className={`${styles.value} num ${styles.delta} ${riseFallClass(value, styles)}`}>
+      {value !== 0 && <Icon name={value > 0 ? "up" : "down"} size={18} strokeWidth={2.5} />}
       {Math.abs(value).toLocaleString()}원
     </div>
   );

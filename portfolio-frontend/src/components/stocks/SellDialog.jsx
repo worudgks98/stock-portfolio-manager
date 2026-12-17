@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api, { getErrorMessage } from "../../api.js";
-import { dollar, fxRate, number, signedWon, won } from "../../format.js";
+import { dollar, fxRate, isValidFee, isValidShares, shares, signedWon, today, won } from "../../format.js";
 import Icon from "../common/Icon.jsx";
 import styles from "./SellDialog.module.css";
 
@@ -15,6 +15,9 @@ function SellDialog({ stock, onClose, onSold }) {
   const [rate, setRate] = useState(
     stock.exchangeRate != null ? stock.exchangeRate.toFixed(2) : ""
   );
+  const [tradedDate, setTradedDate] = useState(today);
+  const [fee, setFee] = useState("");
+  const [tax, setTax] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -27,17 +30,30 @@ function SellDialog({ stock, onClose, onSold }) {
 
   const priceKrw = foreign ? Number(priceUsd) * Number(rate) : Number(price);
   const qty = Number(quantity);
-  const validQty = Number.isInteger(qty) && qty > 0 && qty <= stock.quantity;
+  const validQty = isValidShares(quantity) && qty <= stock.quantity;
+  const validFees = isValidFee(fee) && isValidFee(tax);
+  // 보유분의 매수 수수료 중 이번에 파는 수량만큼의 몫 (서버 계산과 같은 기준)
+  const buyFeeShare = validQty ? Math.round(((stock.buyFee ?? 0) * qty) / stock.quantity) : 0;
   const expectedProfit =
-    validQty && priceKrw > 0 ? (Math.round(priceKrw) - stock.buyPrice) * qty : null;
+    validQty && validFees && priceKrw > 0
+      ? Math.round((Math.round(priceKrw) - stock.buyPrice) * qty) -
+        Number(fee) -
+        Number(tax) -
+        buyFeeShare
+      : null;
 
   const submit = async () => {
     if (!validQty) {
-      alert(`매도 수량을 1~${stock.quantity}주 사이로 입력하세요.`);
+      alert(`매도 수량을 ${shares(stock.quantity)}주 이하로 입력하세요. (소수점 6자리까지)`);
       return;
     }
     if (!(priceKrw > 0)) {
       alert("매도가를 입력하세요.");
+      return;
+    }
+
+    if (!validFees) {
+      alert("수수료와 세금은 0 이상의 정수(원)로 입력하세요.");
       return;
     }
 
@@ -47,6 +63,9 @@ function SellDialog({ stock, onClose, onSold }) {
         quantity: qty,
         price: Math.round(priceKrw),
         exchangeRate: foreign ? Number(rate) : null,
+        tradedDate: tradedDate || null,
+        fee: Number(fee),
+        tax: Number(tax),
       });
       onSold(data);
     } catch (error) {
@@ -68,7 +87,7 @@ function SellDialog({ stock, onClose, onSold }) {
           <div>
             <div className={styles.title}>{stock.stockName} 매도</div>
             <div className={styles.sub}>
-              보유 {number(stock.quantity)}주 · 평균 매수가 {won(stock.buyPrice)}
+              보유 {shares(stock.quantity)}주 · 평균 매수가 {won(stock.buyPrice)}
             </div>
           </div>
           <button className={styles.close} onClick={onClose} aria-label="닫기">
@@ -83,9 +102,9 @@ function SellDialog({ stock, onClose, onSold }) {
               <input
                 className={styles.input}
                 type="number"
-                min="1"
+                min="0"
                 max={stock.quantity}
-                step="1"
+                step="any"
                 placeholder="수량"
                 value={quantity}
                 autoFocus
@@ -138,6 +157,41 @@ function SellDialog({ stock, onClose, onSold }) {
               />
             </label>
           )}
+
+          <label className={styles.field}>
+            <span className={styles.label}>매도일</span>
+            <input
+              className={styles.input}
+              type="date"
+              max={today()}
+              value={tradedDate}
+              onChange={(e) => setTradedDate(e.target.value)}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>매도 수수료 (원)</span>
+            <input
+              className={styles.input}
+              type="number"
+              min="0"
+              step="1"
+              placeholder="0"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>세금 (원)</span>
+            <input
+              className={styles.input}
+              type="number"
+              min="0"
+              step="1"
+              placeholder="0"
+              value={tax}
+              onChange={(e) => setTax(e.target.value)}
+            />
+          </label>
         </div>
 
         <div className={styles.summary}>
@@ -152,6 +206,12 @@ function SellDialog({ stock, onClose, onSold }) {
                   </span>
                 )}
               </span>
+            </div>
+          )}
+          {buyFeeShare > 0 && (
+            <div className={styles.summaryRow}>
+              <span>매수 수수료 반영</span>
+              <span className="num">-{won(buyFeeShare)}</span>
             </div>
           )}
           <div className={styles.summaryRow}>

@@ -98,9 +98,9 @@ public class StockApiController {
     }
 
     @GetMapping("/ticker")
-    public String findTicker(@RequestParam String stockName) {
+    public TickerResponse findTicker(@RequestParam String stockName) {
         return stockService.findTicker(stockName)
-                .orElseThrow(() -> ApiException.notFound("등록되지 않은 종목입니다."));
+                .orElseThrow(() -> ApiException.notFound("종목을 찾지 못했습니다. 한국 종목은 6자리 종목코드(예: 005930), 미국 종목은 티커(예: SBUX)로 입력해 보세요."));
     }
 
     /** 현재가 (원화 + 해외 종목은 달러·환율) */

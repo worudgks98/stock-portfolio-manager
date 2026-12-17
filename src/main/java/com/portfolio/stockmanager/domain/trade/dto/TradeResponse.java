@@ -3,6 +3,8 @@ package com.portfolio.stockmanager.domain.trade.dto;
 import com.portfolio.stockmanager.domain.trade.entity.Trade;
 import com.portfolio.stockmanager.domain.trade.entity.TradeType;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 public record TradeResponse(
@@ -10,11 +12,13 @@ public record TradeResponse(
         String stockName,
         String ticker,
         TradeType type,
-        int quantity,
+        BigDecimal quantity,
         int price,
         Double priceUsd,
         Double exchangeRate,
         long amount,
+        Long fee,
+        Long tax,
         Long realizedProfit,
         LocalDateTime tradedAt
 ) {
@@ -29,7 +33,12 @@ public record TradeResponse(
                 trade.getPrice(),
                 trade.getPriceUsd(),
                 trade.getExchangeRate(),
-                (long) trade.getQuantity() * trade.getPrice(),
+                trade.getQuantity()
+                        .multiply(BigDecimal.valueOf(trade.getPrice()))
+                        .setScale(0, RoundingMode.HALF_UP)
+                        .longValueExact(),
+                trade.getFee(),
+                trade.getTax(),
                 trade.getRealizedProfit(),
                 trade.getTradedAt()
         );

@@ -11,7 +11,7 @@ function Header({ memberName, onLogout }) {
 
       <div className={styles.user}>
         <span className={styles.name}>
-          <strong>{memberName}</strong>님, 반갑습니다
+          <strong>{memberName}</strong>님<span className={styles.greeting}>, 반갑습니다</span>
         </span>
 
         <button className={styles.logoutBtn} onClick={onLogout}>

@@ -1,3 +1,4 @@
+import { percent, riseFallClass } from "../../format.js";
 import styles from "./TopRanking.module.css";
 
 function TopRanking({ topStocks }) {
@@ -20,12 +21,9 @@ function TopRanking({ topStocks }) {
               <span className={styles.name}>{stock.stockName}</span>
 
               <span
-                className={`${styles.rate} num ${
-                  stock.profitRate >= 0 ? styles.rise : styles.fall
-                }`}
+                className={`${styles.rate} num ${riseFallClass(stock.profitRate, styles)}`}
               >
-                {stock.profitRate >= 0 ? "+" : ""}
-                {stock.profitRate.toFixed(2)}%
+                {percent(stock.profitRate)}
               </span>
             </div>
           ))}

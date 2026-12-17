@@ -12,7 +12,7 @@ import StockForm from "./components/stocks/StockForm.jsx";
 import StockTable from "./components/stocks/StockTable.jsx";
 import SellDialog from "./components/stocks/SellDialog.jsx";
 import TradeHistory from "./components/trades/TradeHistory.jsx";
-import { signedWon } from "./format.js";
+import { shares, signedWon } from "./format.js";
 import styles from "./App.module.css";
 
 // 서버가 10분마다 시세를 갱신하므로 화면은 1분마다 다시 불러온다.
@@ -43,6 +43,18 @@ function App() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
+  // 다음 사용자에게 이전 계정의 데이터가 보이지 않도록 모두 비운다.
+  const clearSession = useCallback(() => {
+    setMember(null);
+    setStocks([]);
+    setTrades([]);
+    setHistory([]);
+    setEditingStock(null);
+    setSellingStock(null);
+    setKeyword("");
+    setAppliedKeyword("");
+  }, []);
+
   // 세션이 만료되면(401) 로그인 화면으로 돌려보낸다.
   useEffect(() => {
     const id = api.interceptors.response.use(
@@ -50,14 +62,13 @@ function App() {
       (error) => {
         const url = error.config?.url ?? "";
         if (error.response?.status === 401 && !url.includes("/api/members/login")) {
-          setMember(null);
-          setStocks([]);
+          clearSession();
         }
         return Promise.reject(error);
       }
     );
     return () => api.interceptors.response.eject(id);
-  }, []);
+  }, [clearSession]);
 
   const loadStocks = useCallback(() => {
     return api
@@ -142,7 +153,7 @@ function App() {
     alert(
       `매도 완료 · 실현손익 ${signedWon(result.realizedProfit)}` +
         (result.remainingQuantity > 0
-          ? `\n남은 수량 ${result.remainingQuantity.toLocaleString()}주`
+          ? `\n남은 수량 ${shares(result.remainingQuantity)}주`
           : "\n전량 매도되어 보유 목록에서 제외했습니다.")
     );
     if (editingStock?.id === sellingStock?.id) resetForm();
@@ -216,16 +227,7 @@ function App() {
     api
       .post("/api/members/logout")
       .catch(() => {})
-      .finally(() => {
-        setMember(null);
-        setStocks([]);
-        setTrades([]);
-        setHistory([]);
-        setEditingStock(null);
-        setSellingStock(null);
-        setKeyword("");
-        setAppliedKeyword("");
-      });
+      .finally(clearSession);
   };
 
   // 검색·정렬은 화면에서만 적용 (대시보드 합계는 항상 전체 기준)

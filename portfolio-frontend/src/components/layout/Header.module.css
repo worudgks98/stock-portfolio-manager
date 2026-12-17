@@ -5,6 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 16px 24px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-color);
@@ -14,6 +15,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 18px;
   font-weight: 700;
   color: var(--text-strong);
@@ -36,9 +39,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   color: var(--text-default);
 }
@@ -48,6 +56,8 @@
 }
 
 .logoutBtn {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -64,4 +74,18 @@
 .logoutBtn:hover {
   background: var(--bg-hover);
   border-color: var(--border-color-strong);
+}
+
+@media (max-width: 520px) {
+  .header {
+    padding: 14px 16px;
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+
+  .greeting {
+    display: none;
+  }
 }

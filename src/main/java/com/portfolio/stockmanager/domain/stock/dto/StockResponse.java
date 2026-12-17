@@ -3,6 +3,7 @@ package com.portfolio.stockmanager.domain.stock.dto;
 import com.portfolio.stockmanager.domain.stock.entity.Stock;
 import lombok.Getter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Getter
@@ -12,9 +13,12 @@ public class StockResponse {
     private String stockName;
     private String ticker;
     private String currency;
-    private Integer quantity;
+    private BigDecimal quantity;
     private Integer buyPrice;
     private Integer currentPrice;
+
+    /** 보유분의 누적 매수 수수료 (원) */
+    private Long buyFee;
 
     private Long investment;
     private Long currentValue;
@@ -43,6 +47,7 @@ public class StockResponse {
         this.currentPrice = stock.getCurrentPrice();
         this.priceUpdatedAt = stock.getPriceUpdatedAt();
 
+        this.buyFee = stock.getRemainingBuyFee();
         this.investment = stock.getInvestment();
         this.currentValue = stock.getCurrentValue();
         this.profit = currentValue - investment;
@@ -82,7 +87,8 @@ public class StockResponse {
             return;
         }
 
-        this.priceProfit = Math.round(quantity * (nowUsd - buyPriceUsd) * buyRate);
-        this.fxProfit = Math.round(quantity * nowUsd * (nowRate - buyRate));
+        double shares = quantity.doubleValue();
+        this.priceProfit = Math.round(shares * (nowUsd - buyPriceUsd) * buyRate);
+        this.fxProfit = Math.round(shares * nowUsd * (nowRate - buyRate));
     }
 }

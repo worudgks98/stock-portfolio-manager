@@ -1,4 +1,4 @@
-import { dollar, fxRate, number, percent, signedWon } from "../../format.js";
+import { dollar, fxRate, number, percent, shares, signedWon } from "../../format.js";
 import Icon from "../common/Icon.jsx";
 import styles from "./StockTable.module.css";
 
@@ -43,7 +43,7 @@ function StockTable({ stocks, onEdit, onDelete, onSell, emptyMessage }) {
                         {foreign && <span className={styles.currencyTag}>USD</span>}
                       </div>
                     </td>
-                    <td className="num">{number(stock.quantity)}</td>
+                    <td className="num">{shares(stock.quantity)}</td>
                     <td className="num">
                       <div>{number(stock.buyPrice)}</div>
                       {foreign && stock.buyPriceUsd != null && (
@@ -65,11 +65,14 @@ function StockTable({ stocks, onEdit, onDelete, onSell, emptyMessage }) {
                     <td className="num">
                       <div className={toneClass(stock.profit)}>{signedWon(stock.profit)}</div>
                       {hasFxSplit && (
-                        <div className={styles.sub}>
-                          주가 <span className={toneClass(stock.priceProfit)}>{signedWon(stock.priceProfit)}</span>
-                          {" · "}
-                          환율 <span className={toneClass(stock.fxProfit)}>{signedWon(stock.fxProfit)}</span>
-                        </div>
+                        <>
+                          <div className={styles.sub}>
+                            주가 <span className={toneClass(stock.priceProfit)}>{signedWon(stock.priceProfit)}</span>
+                          </div>
+                          <div className={styles.sub}>
+                            환율 <span className={toneClass(stock.fxProfit)}>{signedWon(stock.fxProfit)}</span>
+                          </div>
+                        </>
                       )}
                     </td>
                     <td className={`num ${toneClass(stock.profit)}`}>

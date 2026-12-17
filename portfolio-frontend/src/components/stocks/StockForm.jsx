@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import api, { getErrorMessage } from "../../api.js";
-import { dollar, fxRate, won } from "../../format.js";
+import { dollar, fxRate, isValidFee, isValidShares, shares, today, won } from "../../format.js";
 import Icon from "../common/Icon.jsx";
 import styles from "./StockForm.module.css";
 
@@ -20,6 +20,8 @@ function initialState(stock) {
       buyPrice: "",
       buyPriceUsd: "",
       buyRate: "",
+      tradedDate: today(),
+      fee: "",
     };
   }
 
@@ -44,16 +46,19 @@ function initialState(stock) {
           )
         : "",
     buyRate: foreign && rate ? rate.toFixed(2) : "",
+    tradedDate: "",
+    fee: stock.buyFee ? String(stock.buyFee) : "",
   };
 }
 
 function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
-  const [form, setForm] = useState(() => initialState(editingStock));
+  const [initial] = useState(() => initialState(editingStock));
+  const [form, setForm] = useState(initial);
   const [lookingUp, setLookingUp] = useState(false);
   const [saving, setSaving] = useState(false);
   const latestLookup = useRef("");
 
-  const { stockName, ticker, quote, quantity, buyPrice, buyPriceUsd, buyRate } = form;
+  const { stockName, ticker, quote, quantity, buyPrice, buyPriceUsd, buyRate, tradedDate, fee } = form;
   const foreign = ticker && !isKoreanTicker(ticker);
   const update = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -74,21 +79,21 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
 
     try {
       const local = findLocalTicker(name);
-      let foundTicker = local?.ticker;
-      if (!foundTicker) {
+      let found = local;
+      if (!found) {
         const response = await api.get("/api/stocks/ticker", { params: { stockName: name } });
-        foundTicker = response.data;
+        found = response.data;
       }
       if (latestLookup.current !== name) return;
 
       update({
-        ticker: foundTicker,
-        stockName: local?.name ?? name,
+        ticker: found.ticker,
+        stockName: found.name,
         quote: null,
       });
 
       const quoteResponse = await api.get(
-        `/api/stocks/quote/${encodeURIComponent(foundTicker)}`
+        `/api/stocks/quote/${encodeURIComponent(found.ticker)}`
       );
       if (latestLookup.current !== name) return;
 
@@ -103,7 +108,7 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
       if (latestLookup.current !== name) return;
       if (error.response?.status === 404) {
         update({ ticker: "", quote: null });
-        alert("등록되지 않은 종목입니다. 목록에서 골라 주세요.");
+        alert(getErrorMessage(error, "종목을 찾지 못했습니다."));
       } else {
         alert(getErrorMessage(error, "현재가를 조회하지 못했습니다."));
       }
@@ -121,17 +126,25 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
     }
   };
 
-  const buyPriceKrw = foreign
-    ? Number(buyPriceUsd) * Number(buyRate)
-    : Number(buyPrice);
+  // 화면에는 소수 둘째 자리까지만 보이므로, 고치지 않은 값은 반올림 전 원래 값을 쓴다.
+  const original = editingStock?.ticker === ticker ? editingStock : null;
+  const originalRate = original?.buyExchangeRate ?? original?.exchangeRate;
+  const exactRate =
+    originalRate && buyRate === initial.buyRate ? originalRate : Number(buyRate);
+  const exactPriceUsd =
+    originalRate && buyPriceUsd === initial.buyPriceUsd
+      ? original.buyPrice / originalRate
+      : Number(buyPriceUsd);
+
+  const buyPriceKrw = foreign ? exactPriceUsd * exactRate : Number(buyPrice);
 
   const submit = async () => {
     if (!ticker) {
-      alert("등록된 종목명을 입력해 티커를 조회하세요.");
+      alert("종목명이나 종목코드를 입력해 종목을 먼저 조회하세요.");
       return;
     }
-    if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
-      alert("수량을 1 이상의 정수로 입력하세요.");
+    if (!isValidShares(quantity)) {
+      alert("수량을 0보다 큰 숫자로 입력하세요. (소수점 6자리까지)");
       return;
     }
     if (foreign && !(Number(buyRate) > 0)) {
@@ -143,12 +156,19 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
       return;
     }
 
+    if (!isValidFee(fee)) {
+      alert("수수료는 0 이상의 정수(원)로 입력하세요.");
+      return;
+    }
+
     const request = {
       stockName: stockName.trim(),
       ticker,
       quantity: Number(quantity),
       buyPrice: Math.round(buyPriceKrw),
-      buyExchangeRate: foreign ? Number(buyRate) : null,
+      buyExchangeRate: foreign ? exactRate : null,
+      fee: Number(fee),
+      tradedDate: tradedDate || null,
       currentPrice: quote?.priceKrw != null ? Math.round(quote.priceKrw) : null,
     };
 
@@ -161,7 +181,7 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
         const { data } = await api.post("/api/stocks", request);
         onSaved(
           data.merged
-            ? `이미 보유 중인 종목이라 합산했습니다.\n보유 ${data.quantity.toLocaleString()}주 · 평균 매수가 ${won(data.averagePrice)}`
+            ? `이미 보유 중인 종목이라 합산했습니다.\n보유 ${shares(data.quantity)}주 · 평균 매수가 ${won(data.averagePrice)}`
             : null
         );
       }
@@ -184,7 +204,7 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
           <input
             className={styles.input}
             list="ticker-options"
-            placeholder="예: 삼성전자, Apple"
+            placeholder="종목명, 종목코드, 티커"
             value={stockName}
             onChange={(e) => handleNameChange(e.target.value)}
             onBlur={() => {
@@ -208,9 +228,9 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
           <input
             className={styles.input}
             type="number"
-            min="1"
-            step="1"
-            placeholder="수량"
+            min="0"
+            step="any"
+            placeholder="예: 10, 0.5"
             value={quantity}
             onChange={(e) => update({ quantity: e.target.value })}
           />
@@ -256,6 +276,34 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
             />
           </div>
         )}
+
+        {!editingStock && (
+          <div className={styles.field}>
+            <label className={styles.fieldLabel}>매수일</label>
+            <input
+              className={styles.input}
+              type="date"
+              max={today()}
+              value={tradedDate}
+              onChange={(e) => update({ tradedDate: e.target.value })}
+            />
+          </div>
+        )}
+
+        <div className={styles.field}>
+          <label className={styles.fieldLabel}>
+            {editingStock ? "누적 매수 수수료 (원)" : "매수 수수료 (원)"}
+          </label>
+          <input
+            className={styles.input}
+            type="number"
+            min="0"
+            step="1"
+            placeholder="0"
+            value={fee}
+            onChange={(e) => update({ fee: e.target.value })}
+          />
+        </div>
       </div>
 
       <div className={styles.info}>
@@ -275,6 +323,9 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
             {foreign && buyPriceKrw > 0 && (
               <span className={styles.muted}>원화 매수가 {won(buyPriceKrw)}</span>
             )}
+            {foreign && tradedDate && tradedDate < today() && (
+              <span className={styles.notice}>매수일 당시 환율인지 확인하세요</span>
+            )}
             {willMerge && (
               <span className={styles.notice}>
                 이미 보유 중 · 추가 매수로 평균 매수가가 다시 계산됩니다
@@ -283,7 +334,8 @@ function StockForm({ tickers, heldTickers, editingStock, onSaved, onCancel }) {
           </>
         ) : (
           <span className={styles.muted}>
-            종목명을 입력하거나 목록에서 고르면 현재가를 자동으로 불러옵니다.
+            목록에 없는 종목은 한국은 6자리 종목코드(예: 454910), 미국은 영문 이름이나 티커로
+            찾을 수 있습니다.
           </span>
         )}
       </div>

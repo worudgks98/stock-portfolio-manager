@@ -100,11 +100,7 @@ public class TickerCatalog {
     public List<TickerResponse> list() {
 
         return tickers.entrySet().stream()
-                .map(e -> new TickerResponse(
-                        e.getKey(),
-                        e.getValue(),
-                        Tickers.market(e.getValue())
-                ))
+                .map(TickerCatalog::toResponse)
                 .toList();
     }
 
@@ -112,7 +108,7 @@ public class TickerCatalog {
      * 종목명(대소문자·공백·특수문자 무시) 또는 티커로 찾는다.
      * 예) "eli lilly", "McDonald's", "aapl"
      */
-    public Optional<String> findTicker(String query) {
+    public Optional<TickerResponse> findTicker(String query) {
 
         if (query == null || query.isBlank()) {
             return Optional.empty();
@@ -122,20 +118,25 @@ public class TickerCatalog {
 
         String exact = tickers.get(trimmed);
         if (exact != null) {
-            return Optional.of(exact);
+            return Optional.of(new TickerResponse(trimmed, exact, Tickers.market(exact)));
         }
 
         String key = normalize(trimmed);
 
         for (Map.Entry<String, String> e : tickers.entrySet()) {
             if (normalize(e.getKey()).equals(key)) {
-                return Optional.of(e.getValue());
+                return Optional.of(toResponse(e));
             }
         }
 
-        return tickers.values().stream()
-                .filter(t -> t.equalsIgnoreCase(trimmed))
-                .findFirst();
+        return tickers.entrySet().stream()
+                .filter(e -> e.getValue().equalsIgnoreCase(trimmed))
+                .findFirst()
+                .map(TickerCatalog::toResponse);
+    }
+
+    private static TickerResponse toResponse(Map.Entry<String, String> entry) {
+        return new TickerResponse(entry.getKey(), entry.getValue(), Tickers.market(entry.getValue()));
     }
 
     private static String normalize(String value) {

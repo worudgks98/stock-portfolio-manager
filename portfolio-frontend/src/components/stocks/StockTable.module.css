@@ -22,7 +22,7 @@
   color: var(--text-subtle);
   font-size: 12px;
   font-weight: 600;
-  padding: 14px 16px;
+  padding: 14px 12px;
   text-align: right;
   border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
@@ -37,7 +37,7 @@
 }
 
 .table tbody td {
-  padding: 14px 16px;
+  padding: 14px 12px;
   text-align: right;
   font-size: 14px;
   color: var(--text-default);
@@ -57,7 +57,11 @@
   text-align: left;
 }
 
+/* 긴 종목명은 줄을 바꿔 표가 옆으로 넘치지 않게 한다 */
 .name {
+  min-width: 110px;
+  white-space: normal;
+  word-break: keep-all;
   font-weight: 700;
   color: var(--text-strong);
 }
@@ -150,4 +154,21 @@
 
 .table .fall {
   color: var(--color-fall);
+}
+
+/* 금액이 커서 표가 넘치더라도 관리 버튼은 항상 보이도록 오른쪽에 고정 */
+@media (min-width: 721px) {
+  .table thead th:last-child,
+  .table tbody td.actionsCell {
+    position: sticky;
+    right: 0;
+  }
+
+  .table tbody td.actionsCell {
+    background: var(--bg-surface);
+  }
+
+  .table tbody tr:hover td.actionsCell {
+    background: var(--bg-hover);
+  }
 }

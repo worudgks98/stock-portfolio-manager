@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dateTime, dollar, fxRate, number, signedWon } from "../../format.js";
+import { dateTime, dollar, fxRate, number, shares, signedWon } from "../../format.js";
 import styles from "./TradeHistory.module.css";
 
 const PAGE = 10;
@@ -61,6 +61,7 @@ function TradeHistory({ trades }) {
                   <th>수량</th>
                   <th>체결가</th>
                   <th>거래금액</th>
+                  <th>수수료·세금</th>
                   <th>실현손익</th>
                 </tr>
               </thead>
@@ -81,7 +82,7 @@ function TradeHistory({ trades }) {
                       <div className={styles.name}>{trade.stockName}</div>
                       <div className={styles.sub}>{trade.ticker}</div>
                     </td>
-                    <td className="num">{number(trade.quantity)}</td>
+                    <td className="num">{shares(trade.quantity)}</td>
                     <td className="num">
                       <div>{number(trade.price)}</div>
                       {trade.priceUsd != null && (
@@ -91,6 +92,11 @@ function TradeHistory({ trades }) {
                       )}
                     </td>
                     <td className="num">{number(trade.amount)}</td>
+                    <td className="num">
+                      {trade.fee == null && trade.tax == null
+                        ? "-"
+                        : number((trade.fee ?? 0) + (trade.tax ?? 0))}
+                    </td>
                     <td className={`num ${toneClass(trade.realizedProfit)}`}>
                       {trade.realizedProfit == null ? "-" : signedWon(trade.realizedProfit)}
                     </td>
