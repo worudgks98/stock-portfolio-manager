@@ -14,14 +14,15 @@
 
 .twoCol {
   display: grid;
-  grid-template-columns: 1fr 1.4fr;
+  /* minmax(0, …): 긴 종목명이 열 폭을 밀어내지 않게 한다 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   gap: 16px;
   align-items: stretch;
 }
 
 @media (max-width: 860px) {
   .twoCol {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

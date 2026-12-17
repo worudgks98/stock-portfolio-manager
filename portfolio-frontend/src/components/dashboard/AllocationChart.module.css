@@ -19,3 +19,28 @@
   padding: 40px 4px;
   text-align: center;
 }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-default);
+}
+
+.legend li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.legend span {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
