@@ -1,0 +1,43 @@
+# 로컬에서 백엔드 컨테이너와 MySQL 컨테이너를 함께 띄운다.
+#   docker compose up --build    # 실행 (백엔드 :8080)
+#   docker compose down          # 중지 (DB 데이터는 유지)
+#   docker compose down -v       # 중지하고 DB 데이터까지 삭제
+#
+# 로컬 MySQL(stock_manager)과는 별개의 DB라 기존 데이터에 영향이 없다.
+# 프론트는 지금처럼 portfolio-frontend에서 npm run dev로 띄우면 이 백엔드에 붙는다.
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: stock_manager
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app-local-password   # 로컬 전용. 운영 비밀번호를 여기에 쓰지 않는다
+      MYSQL_ROOT_PASSWORD: root-local-password
+      TZ: Asia/Seoul
+    ports:
+      - "3307:3306"   # 로컬 MySQL(3306)과 겹치지 않게 3307로 연다
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uapp", "-papp-local-password"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy   # MySQL이 접속을 받을 수 있을 때 시작한다
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/stock_manager?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: app-local-password
+      # 빈 DB에 테이블을 만들기 위해 로컬에서만 update를 쓴다
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:

@@ -1,0 +1,21 @@
+# 이미지 빌드에 보내지 않을 파일
+
+# DB 비밀번호가 있는 로컬 설정. 이미지에 들어가면 이미지를 받은 누구나 볼 수 있다.
+src/main/resources/application.properties
+
+# 빌드 결과물·캐시 (이미지 안에서 새로 빌드한다)
+build/
+.gradle/
+**/node_modules/
+
+# 백엔드 이미지와 관계없는 것
+portfolio-frontend/
+.git/
+.github/
+.idea/
+.claude/
+.postman/
+postman/
+README-images/
+*.md
+*.stackdump
