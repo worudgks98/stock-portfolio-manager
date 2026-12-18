@@ -34,8 +34,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/stock_manager?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: app
       SPRING_DATASOURCE_PASSWORD: app-local-password
-      # 빈 DB에 테이블을 만들기 위해 로컬에서만 update를 쓴다
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # 테이블은 Flyway가 src/main/resources/db/migration의 SQL로 만든다.
+      # Hibernate는 스키마를 바꾸지 않고 엔티티와 맞는지만 검사해, 다르면 앱이 뜨지 않는다.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
     ports:
       - "8080:8080"
 

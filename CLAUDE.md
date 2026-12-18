@@ -20,7 +20,8 @@ npm run lint && npm run build
 
 ## 주의
 
-- **앱을 실행하면 실제 DB 스키마가 바뀔 수 있다.** `ddl-auto=update`라 엔티티를 고치면 다음 실행 때 로컬 MySQL(`stock_manager`)에 컬럼 추가·타입 변경이 자동 적용된다. 동작 확인용 실행은 `SPRING_DATASOURCE_URL` 등 환경 변수로 별도 DB를 지정한다.
+- **앱을 실행하면 실제 DB 스키마가 바뀔 수 있다.** 실행할 때 Flyway가 아직 적용 안 된 마이그레이션을 로컬 MySQL(`stock_manager`)에 적용한다. 동작 확인용 실행은 `SPRING_DATASOURCE_URL` 등 환경 변수로 별도 DB를 지정하거나 `docker compose up --build`를 쓴다.
+- **스키마는 Flyway로 관리한다** (`src/main/resources/db/migration`). 엔티티를 고치면 `V2__설명.sql`처럼 새 마이그레이션을 함께 추가하고, 이미 적용된 파일은 고치지 않는다. 운영과 compose는 `ddl-auto=validate`라 엔티티와 스키마가 다르면 앱이 뜨지 않는다. 테스트는 Flyway를 끄고 H2에 `create-drop`으로 만들며, 마이그레이션은 CI의 Docker 확인 작업이 실제 MySQL로 검증한다.
 - `src/main/resources/application.properties`는 DB 비밀번호가 있어 Git에서 제외돼 있다. 내용을 출력하거나 커밋하지 않는다. 테스트는 `src/test/resources/application.properties`를 쓴다.
 - CORS는 `localhost:5173`, `5174`만 허용한다 (`SecurityConfig`). 프론트의 API 주소는 `VITE_API_URL`로 바꾼다.
 
